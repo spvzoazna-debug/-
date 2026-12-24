@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Phone Tycoon</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#0d0e11;color:#eef;font:15px system-ui,sans-serif;padding:12px 12px 80px}
+header{display:flex;justify-content:space-between;margin-bottom:12px;font-weight:700}
+.card{background:linear-gradient(150deg,#1d1f26,#15161b);border:1px solid #2a2d36;border-radius:14px;padding:12px;margin-bottom:10px;display:flex;gap:12px}
+.ph{width:72px;height:96px;border-radius:8px;object-fit:cover;background:#23252d;display:flex;align-items:center;justify-content:center;font-size:11px;color:#778;flex:none;text-align:center}
+.grow{flex:1;min-width:0}small{color:#99a}
+button{background:#3d7bfd;color:#fff;border:0;border-radius:9px;padding:8px 12px;margin:6px 6px 0 0;font:inherit}
+button.alt{background:#2c2f39}
+input,select{width:100%;background:#1d1f26;color:#fff;border:1px solid #2a2d36;border-radius:9px;padding:10px;margin-bottom:10px;font:inherit}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#15161b;border-top:1px solid #2a2d36}
+nav button{flex:1;background:none;margin:0;padding:16px 0;color:#778;font-size:13px}
+nav button.on{color:#fff;font-weight:700}
+</style></head><body>
+<header><span id="who">PHONE TYCOON</span><span id="bal"></span></header>
+<main id="main">Загрузка…</main>
+<nav id="nav"></nav>
+<script>
+const tg = window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+const initData = tg?.initData || 'dev:' + (new URLSearchParams(location.search).get('user') || 'tester');
+const TABS = ['Магазин', 'Рынок', 'Инвентарь', 'Профиль'];
+let S, tab = 'Магазин', query = '', busy = false;
+const $ = id => document.getElementById(id);
+const rub = n => n.toLocaleString('ru') + ' ₽';
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const M = id => S.catalog.find(m => m.id === id);
+const pic = m => m.photo ? `<img class="ph" loading="lazy" src="img/${m.id}.jpg">` : '<div class="ph">нет<br>фото</div>';
+const card = (m, info, btns) => `<div class="card">${pic(m)}<div class="grow"><b>${m.name}</b><br><small>${m.brand} · ${m.year}</small><br>${info}<div>${btns}</div></div></div>`;
+const btn = (label, a, d, cls = '') => `<button class="${cls}" data-a="${a}" data-d='${JSON.stringify(d)}'>${label}</button>`;
+const alertMsg = t => tg?.initData ? tg.showAlert(t) : alert(t);
+
+async function api(action = 'state', data) {
+  if (busy) return; busy = true;
+  try {
+    const r = await fetch('api', { method: 'POST', body: JSON.stringify({ initData, action, data, opId: crypto.randomUUID() }) });
+    const j = await r.json();
+    if (j.error) alertMsg(j.error); else { S = j; if (j.note) alertMsg(j.note); render(); }
+  } catch { alertMsg('Нет связи с сервером'); }
+  busy = false;
+}
+
+function list() {
+  const match = m => (m.brand + ' ' + m.name).toLowerCase().includes(query.toLowerCase());
+  if (tab === 'Магазин') return S.shop.filter(o => match(M(o.model))).map(o =>
+    card(M(o.model), `${o.cond} · <b>${rub(o.price)}</b>`, btn('Купить', 'buyShop', { model: o.model }))).join('');
+  if (tab === 'Рынок') return S.lots.filter(l => match(M(l.model))).map(l => card(M(l.model),
+    `${l.cond} · <b>${rub(l.price)}</b><br><small>${l.mine ? 'Твоё объявление' : esc(l.seller)}</small>` +
+    (l.offer ? `<br>${l.offer.type} покупатель: <b>${rub(l.offer.price)}</b>` : ''),
+    !l.mine ? btn('Купить', 'buyPlayer', { lot: l.id, price: l.price }) :
+    (l.offer ? btn('Принять', 'answer', { lot: l.id, choice: 'accept' }) + btn('Торг', 'counter', { lot: l.id }, 'alt') + btn('Отказать', 'answer', { lot: l.id, choice: 'no' }, 'alt') : btn('Подождать', 'state', {}, 'alt')) + btn('Снять', 'cancel', { lot: l.id }, 'alt'))).join('') || '<small>Объявлений нет</small>';
+  if (tab === 'Инвентарь') return S.me.inv.filter(i => match(M(i.model))).map(i => card(M(i.model),
+    `${i.cond}<br><small>Купил за ${rub(i.paid)} · рынок ${rub(i.value)}</small>`, btn('Продать', 'sell', { item: i.id, value: i.value }))).join('') || '<small>Пусто. Загляни в магазин.</small>';
+  const me = S.me;
+  return `<div class="card"><div class="grow"><b>${esc(me.name)}</b><br>Уровень ${me.level} · опыт ${me.xp}<br>Сделок: ${me.deals}<br>Прибыль: ${rub(me.profit)}</div></div>
+  <div class="card"><div class="grow"><b>Топ по прибыли</b>${S.top.map((t, i) => `<br>${i + 1}. ${esc(t.name)}: ${rub(t.profit)}`).join('')}</div></div>
+  <div class="card"><div class="grow"><b>История</b>${me.history.map(h => `<br><small>${esc(h.text)}: ${rub(h.sum)}</small>`).join('')}</div></div>`;
+}
+
+function render() {
+  $('who').textContent = tab; $('bal').textContent = rub(S.me.balance);
+  $('main').innerHTML = (tab !== 'Профиль' ? `<input id="q" placeholder="Поиск по модели или бренду" value="${esc(query)}">` : '') + `<div id="list">${list()}</div>`;
+  $('nav').innerHTML = TABS.map(t => `<button class="${t === tab ? 'on' : ''}" data-tab="${t}">${t}</button>`).join('');
+}
+
+document.addEventListener('input', e => { if (e.target.id === 'q') { query = e.target.value; $('list').innerHTML = list(); } });
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) { tab = b.dataset.tab; query = ''; render(); return api(); }
+  const a = b.dataset.a, d = JSON.parse(b.dataset.d);
+  if (a === 'sell') { const price = prompt('Твоя цена, ₽', d.value); if (price) api('list', { item: d.item, price }); }
+  else if (a === 'counter') { const price = prompt('Твоя встречная цена, ₽'); if (price) api('answer', { lot: d.lot, choice: 'counter', price }); }
+  else api(a, d);
+});
+api();
+</script></body></html>

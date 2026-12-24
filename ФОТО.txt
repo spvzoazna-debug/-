@@ -1,0 +1,94 @@
+Положи фото задней панели в папку img с этими именами:
+apple-iphone-12.jpg  —  Apple iPhone 12
+apple-iphone-12-pro.jpg  —  Apple iPhone 12 Pro
+apple-iphone-13.jpg  —  Apple iPhone 13
+apple-iphone-13-pro-max.jpg  —  Apple iPhone 13 Pro Max
+apple-iphone-14.jpg  —  Apple iPhone 14
+apple-iphone-14-pro.jpg  —  Apple iPhone 14 Pro
+apple-iphone-15.jpg  —  Apple iPhone 15
+apple-iphone-15-pro-max.jpg  —  Apple iPhone 15 Pro Max
+apple-iphone-16.jpg  —  Apple iPhone 16
+apple-iphone-16-pro.jpg  —  Apple iPhone 16 Pro
+apple-iphone-16-pro-max.jpg  —  Apple iPhone 16 Pro Max
+samsung-galaxy-s22.jpg  —  Samsung Galaxy S22
+samsung-galaxy-z-flip4.jpg  —  Samsung Galaxy Z Flip4
+samsung-galaxy-s23.jpg  —  Samsung Galaxy S23
+samsung-galaxy-s23-ultra.jpg  —  Samsung Galaxy S23 Ultra
+samsung-galaxy-a54.jpg  —  Samsung Galaxy A54
+samsung-galaxy-z-fold5.jpg  —  Samsung Galaxy Z Fold5
+samsung-galaxy-s24.jpg  —  Samsung Galaxy S24
+samsung-galaxy-s24-ultra.jpg  —  Samsung Galaxy S24 Ultra
+samsung-galaxy-a55.jpg  —  Samsung Galaxy A55
+samsung-galaxy-z-flip6.jpg  —  Samsung Galaxy Z Flip6
+samsung-galaxy-z-fold6.jpg  —  Samsung Galaxy Z Fold6
+xiaomi-xiaomi-13.jpg  —  Xiaomi Xiaomi 13
+xiaomi-xiaomi-13t-pro.jpg  —  Xiaomi Xiaomi 13T Pro
+xiaomi-xiaomi-14.jpg  —  Xiaomi Xiaomi 14
+xiaomi-xiaomi-14-ultra.jpg  —  Xiaomi Xiaomi 14 Ultra
+xiaomi-xiaomi-14t-pro.jpg  —  Xiaomi Xiaomi 14T Pro
+redmi-redmi-12.jpg  —  Redmi Redmi 12
+redmi-redmi-note-12.jpg  —  Redmi Redmi Note 12
+redmi-redmi-note-12-pro.jpg  —  Redmi Redmi Note 12 Pro
+redmi-redmi-note-13.jpg  —  Redmi Redmi Note 13
+redmi-redmi-note-13-pro-plus.jpg  —  Redmi Redmi Note 13 Pro+
+redmi-redmi-13c.jpg  —  Redmi Redmi 13C
+redmi-redmi-a3.jpg  —  Redmi Redmi A3
+poco-poco-f5.jpg  —  POCO POCO F5
+poco-poco-x5-pro.jpg  —  POCO POCO X5 Pro
+poco-poco-f6.jpg  —  POCO POCO F6
+poco-poco-f6-pro.jpg  —  POCO POCO F6 Pro
+poco-poco-x6-pro.jpg  —  POCO POCO X6 Pro
+poco-poco-m6-pro.jpg  —  POCO POCO M6 Pro
+google-pixel-pixel-7.jpg  —  Google Pixel Pixel 7
+google-pixel-pixel-7-pro.jpg  —  Google Pixel Pixel 7 Pro
+google-pixel-pixel-8.jpg  —  Google Pixel Pixel 8
+google-pixel-pixel-8-pro.jpg  —  Google Pixel Pixel 8 Pro
+google-pixel-pixel-9.jpg  —  Google Pixel Pixel 9
+google-pixel-pixel-9-pro-xl.jpg  —  Google Pixel Pixel 9 Pro XL
+oneplus-oneplus-11.jpg  —  OnePlus OnePlus 11
+oneplus-oneplus-open.jpg  —  OnePlus OnePlus Open
+oneplus-oneplus-12.jpg  —  OnePlus OnePlus 12
+oneplus-oneplus-12r.jpg  —  OnePlus OnePlus 12R
+oneplus-oneplus-nord-4.jpg  —  OnePlus OnePlus Nord 4
+huawei-mate-50-pro.jpg  —  Huawei Mate 50 Pro
+huawei-p60-pro.jpg  —  Huawei P60 Pro
+huawei-mate-60-pro.jpg  —  Huawei Mate 60 Pro
+huawei-pura-70-ultra.jpg  —  Huawei Pura 70 Ultra
+honor-honor-90.jpg  —  Honor Honor 90
+honor-magic5-pro.jpg  —  Honor Magic5 Pro
+honor-honor-200-pro.jpg  —  Honor Honor 200 Pro
+honor-magic6-pro.jpg  —  Honor Magic6 Pro
+honor-honor-x9b.jpg  —  Honor Honor X9b
+oppo-find-n3.jpg  —  OPPO Find N3
+oppo-reno10-pro.jpg  —  OPPO Reno10 Pro
+oppo-find-x7-ultra.jpg  —  OPPO Find X7 Ultra
+oppo-reno12-pro.jpg  —  OPPO Reno12 Pro
+vivo-vivo-x90-pro.jpg  —  Vivo Vivo X90 Pro
+vivo-vivo-v29.jpg  —  Vivo Vivo V29
+vivo-vivo-x100-pro.jpg  —  Vivo Vivo X100 Pro
+vivo-vivo-v30.jpg  —  Vivo Vivo V30
+realme-realme-11-pro-plus.jpg  —  Realme Realme 11 Pro+
+realme-realme-c55.jpg  —  Realme Realme C55
+realme-realme-gt-6.jpg  —  Realme Realme GT 6
+realme-realme-12-pro-plus.jpg  —  Realme Realme 12 Pro+
+nothing-phone-1.jpg  —  Nothing Phone (1)
+nothing-phone-2.jpg  —  Nothing Phone (2)
+nothing-phone-2a.jpg  —  Nothing Phone (2a)
+motorola-edge-40.jpg  —  Motorola Edge 40
+motorola-razr-40-ultra.jpg  —  Motorola Razr 40 Ultra
+motorola-edge-50-pro.jpg  —  Motorola Edge 50 Pro
+motorola-moto-g84.jpg  —  Motorola Moto G84
+sony-xperia-1-v.jpg  —  Sony Xperia 1 V
+sony-xperia-5-v.jpg  —  Sony Xperia 5 V
+sony-xperia-1-vi.jpg  —  Sony Xperia 1 VI
+asus-rog-phone-7.jpg  —  ASUS ROG Phone 7
+asus-zenfone-10.jpg  —  ASUS Zenfone 10
+asus-rog-phone-8-pro.jpg  —  ASUS ROG Phone 8 Pro
+zte-nubia-z60-ultra.jpg  —  ZTE Nubia Z60 Ultra
+apple-iphone-14-plus.jpg  —  Apple iPhone 14 Plus
+apple-iphone-16-plus.jpg  —  Apple iPhone 16 Plus
+samsung-galaxy-s24-plus.jpg  —  Samsung Galaxy S24+
+google-pixel-pixel-8a.jpg  —  Google Pixel Pixel 8a
+meizu-meizu-20-pro.jpg  —  Meizu Meizu 20 Pro
+tecno-phantom-v-fold.jpg  —  Tecno Phantom V Fold
+infinix-gt-20-pro.jpg  —  Infinix GT 20 Pro
