@@ -13,18 +13,27 @@ const uid = () => crypto.randomUUID();
 const rnd = (a, b) => a + Math.random() * (b - a);
 const model = id => catalog.find(m => m.id === id);
 // Рыночная цена меняется раз в час, в пределах ±8%
-const market = (m, cond) => {
-  const h = crypto.createHash('md5').update(m.id + Math.floor(Date.now() / 36e5)).digest()[0];
+const market = (m, cond, day = 1) => {
+  const h = crypto.createHash('md5').update(m.id + ':' + day).digest()[0];
   return Math.round(m.price * CONDITIONS[cond] * (0.92 + h / 255 * 0.16) / 100) * 100;
 };
-function shopOffers() {
-  const hour = Math.floor(Date.now() / 36e5);
-  return catalog.map(m => {
-    const names = Object.keys(CONDITIONS);
-    const cond = names[crypto.createHash('md5').update('c' + m.id + hour).digest()[0] % names.length];
-    return { model: m.id, cond, price: Math.round(market(m, cond) * 1.02 / 100) * 100 };
+function shopOffers(u) {
+  const names = Object.keys(CONDITIONS), h = x => crypto.createHash('md5').update(x + ':' + u.day).digest();
+  return catalog.filter(m => !u.bought.includes(m.id)).map(m => {
+    const d = h('shop' + m.id), cond = names[d[0] % names.length];
+    const k = 0.82 + d[1] / 255 * 0.36; // продавцы просят по-разному: бывают выгодные
+    const ref = market(m, cond, u.day), price = Math.round(ref * k / 100) * 100;
+    return { model: m.id, cond, price, ref, isNew: d[2] < 50 };
   });
 }
+
+// Заполняет поля у старых и новых игроков
+const prepare = u => {
+  u.day ??= 1; u.bought ??= []; u.ratings ??= {}; u.canRate ??= [];
+  u.code ??= crypto.randomBytes(4).toString('hex');
+  return u;
+};
+const rating = u => { const r = Object.values(u.ratings || {}); return r.length ? +(r.reduce((a, b) => a + b, 0) / r.length).toFixed(1) : null; };
 
 function auth(initData) {
   if (DEV && initData.startsWith('dev:')) return { id: initData.slice(4), first_name: initData.slice(4) };
@@ -44,20 +53,21 @@ const fail = msg => { throw Object.assign(new Error(msg), { user: true }); };
 const xp = (u, n) => { u.xp += n; u.level = 1 + Math.floor(Math.sqrt(u.xp / 100)); };
 
 // NPC-покупатели: чем выше цена к рынку, тем реже приходят
+function visit(lot, boost = 1) {
+  if (lot.offer) return;
+  const seller = prepare(db.users[lot.seller]);
+  const ref = market(model(lot.item.model), lot.item.cond, seller.day), ratio = lot.price / ref;
+  const chance = ratio < .85 ? .7 : ratio <= 1.05 ? .3 : ratio <= 1.25 ? .08 : .01;
+  if (Math.random() > 1 - (1 - chance) ** boost) return;
+  const [type, lo, hi] = [['Торопливый', .93, 1.02], ['Экономный', .75, .9], ['Богатый', 1, 1.15], ['Коллекционер', .95, 1.2], ['Обычный', .85, 1.03]][Math.floor(Math.random() * 5)];
+  lot.offer = { type, price: Math.round(Math.min(lot.price, ref * rnd(lo, hi)) / 100) * 100, max: ref * hi };
+}
 function tick() {
-  let changed = false;
   for (const lot of db.lots) {
-    const steps = Math.min(Math.floor((Date.now() - lot.checked) / 30000), 120);
+    const steps = Math.min(Math.floor((Date.now() - lot.checked) / 30000), 3);
     if (steps < 1) continue;
-    lot.checked = Date.now(); changed = true;
-    if (lot.offer) continue;
-    const ref = market(model(lot.item.model), lot.item.cond), ratio = lot.price / ref;
-    const chance = ratio < .85 ? .7 : ratio <= 1.05 ? .3 : ratio <= 1.25 ? .08 : .01;
-    if (Math.random() > 1 - (1 - chance) ** steps) continue;
-    const [type, lo, hi] = [['Торопливый', .93, 1.02], ['Экономный', .75, .9], ['Богатый', 1, 1.15], ['Коллекционер', .95, 1.2], ['Обычный', .85, 1.03]][Math.floor(Math.random() * 5)];
-    lot.offer = { type, price: Math.round(Math.min(lot.price, ref * rnd(lo, hi)) / 100) * 100, max: ref * hi };
+    lot.checked = Date.now(); visit(lot, steps);
   }
-  if (changed) save();
 }
 
 function closeSale(lot, price) {
@@ -69,9 +79,9 @@ function closeSale(lot, price) {
 
 const actions = {
   buyShop(u, { model: id }) {
-    const o = shopOffers().find(x => x.model === id) || fail('Нет такого товара');
+    const o = shopOffers(u).find(x => x.model === id) || fail('Нет такого товара');
     if (u.balance < o.price) fail('Не хватает денег');
-    u.balance -= o.price; u.inv.push({ id: uid(), model: id, cond: o.cond, paid: o.price });
+    u.balance -= o.price; u.bought.push(id); u.inv.push({ id: uid(), model: id, cond: o.cond, paid: o.price });
     xp(u, 10); log(u, `Купил ${model(id).name}`, -o.price);
   },
   list(u, { item, price }) {
@@ -103,16 +113,46 @@ const actions = {
     if (u.balance < l.price) fail('Не хватает денег');
     u.balance -= l.price; u.inv.push({ ...l.item, paid: l.price });
     log(u, `Купил у игрока ${model(l.item.model).name}`, -l.price);
+    const seller = prepare(db.users[l.seller]);
+    if (!u.canRate.some(x => x.code === seller.code)) u.canRate.push({ code: seller.code, name: seller.name });
     xp(u, 10); closeSale(l, l.price);
+  },
+  sleep(u) {
+    const food = Math.min(u.balance, 300);
+    u.day++; u.bought = []; u.balance -= food; log(u, `День ${u.day}: еда и жильё`, -food);
+    let came = 0;
+    for (const lot of db.lots.filter(l => l.seller === u.id)) {
+      const had = lot.offer; lot.offer = null; visit(lot, 3); lot.checked = Date.now();
+      if (lot.offer) came++; else lot.offer = had;
+    }
+    return `Наступил день ${u.day}. Новых предложений: ${came}`;
+  },
+  transfer(u, { to, sum }) {
+    sum = Number(sum);
+    if (u.deals < 3) fail('Переводы откроются после 3 продаж');
+    if (!Number.isSafeInteger(sum) || sum < 1) fail('Неверная сумма');
+    const r = Object.values(db.users).find(x => x.code === String(to).trim().toLowerCase()) || fail('Получатель не найден');
+    if (r.id === u.id) fail('Это твой счёт');
+    if (u.balance < sum) fail('Не хватает денег');
+    u.balance -= sum; r.balance += sum;
+    log(u, `Перевод: ${r.name}`, -sum); log(r, `Перевод от ${u.name}`, sum);
+    return 'Перевод отправлен';
+  },
+  rate(u, { code, stars }) {
+    stars = Number(stars);
+    const i = u.canRate.findIndex(x => x.code === code);
+    if (i < 0 || ![1, 2, 3, 4, 5].includes(stars)) fail('Оценить нельзя');
+    const r = Object.values(db.users).find(x => x.code === code) || fail('Продавец не найден');
+    prepare(r).ratings[u.id] = stars; u.canRate.splice(i, 1);
   },
 };
 
 function state(u) {
   return {
-    me: { ...u, inv: u.inv.map(i => ({ ...i, value: market(model(i.model), i.cond) })) },
-    shop: shopOffers(),
+    me: { ...u, inv: u.inv.map(i => ({ ...i, value: market(model(i.model), i.cond, u.day) })) },
+    shop: shopOffers(u), myRating: rating(u),
     lots: db.lots.map(l => ({ id: l.id, price: l.price, model: l.item.model, cond: l.item.cond,
-      mine: l.seller === u.id, seller: db.users[l.seller].name, offer: l.seller === u.id && l.offer ? { type: l.offer.type, price: l.offer.price } : null })),
+      mine: l.seller === u.id, seller: db.users[l.seller].name, rating: rating(db.users[l.seller]), ref: market(model(l.item.model), l.item.cond, u.day), offer: l.seller === u.id && l.offer ? { type: l.offer.type, price: l.offer.price } : null })),
     top: Object.values(db.users).sort((a, b) => b.profit - a.profit).slice(0, 20).map(x => ({ name: x.name, profit: x.profit })),
     catalog: catalog.map(m => ({ ...m, photo: fs.existsSync(path.join(IMG, m.id + '.jpg')) })),
   };
@@ -137,7 +177,7 @@ http.createServer((req, res) => {
       if (!tg) return send(res, 401, JSON.stringify({ error: 'Открой игру через Telegram' }));
       const id = String(tg.id);
       const u = Object.hasOwn(db.users, id) ? db.users[id] : (db.users[id] = { id, name: String(tg.first_name || 'Игрок').slice(0, 40), balance: 50000, xp: 0, level: 1, deals: 0, profit: 0, inv: [], history: [] });
-      tick();
+      prepare(u); tick();
       let note;
       if (action !== 'state') {
         if (!Object.hasOwn(actions, action)) fail('Неизвестное действие');
