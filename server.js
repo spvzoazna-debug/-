@@ -1,6 +1,7 @@
 // PHONE TYCOON, этап 1. Без зависимостей: node server.js
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const catalog = require('./catalog');
+const chat = require('./chat');
 const TOKEN = process.env.BOT_TOKEN || '';
 const DEV = process.env.DEV === '1';           // только для локальной проверки
 const PORT = process.env.PORT || 3000;
@@ -87,7 +88,7 @@ function specialOffers(u, kind) {
 // Заполняет поля у старых и новых игроков
 const prepare = u => {
   u.parcels ??= []; u.biz ??= {}; u.slept ??= 0; u.day ??= 1; u.bought ??= []; u.ratings ??= {}; u.canRate ??= [];
-  u.staff ??= []; u.warehouseCap ??= 10; u.stores ??= [];
+  u.chats ??= {}; u.staff ??= []; u.warehouseCap ??= 10; u.stores ??= [];
   u.code ??= crypto.randomBytes(4).toString('hex');
   return u;
 };
@@ -194,25 +195,54 @@ const actions = {
     if (u.balance < cost) fail('Не хватает денег');
     u.balance -= cost; u.biz[key] = lvl + 1; xp(u, 50); log(u, `${lvl ? 'Улучшил' : 'Купил'}: ${b.name}`, -cost);
   },
-  haggle(u, { model: id, price }) {
-    const o = shopOffers(u).find(x => x.model === id) || fail('Объявление уже снято');
-    price = Number(price);
-    if (!Number.isSafeInteger(price) || price < 100 || price > o.price) fail('Предложи от 100 ₽ и не больше цены продавца');
-    if (u.balance < price) fail('Не хватает денег');
-    if (u.inv.length + u.parcels.length >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
-    if (u.haggle?.day !== u.day) u.haggle = { day: u.day, tries: {} };
-    // Меньше этой суммы продавец не уступит (своя у каждого объявления)
-    const k = 0.82 + crypto.createHash('md5').update(`hag:${id}:${u.day}`).digest()[0] / 255 * 0.15;
-    const min = Math.ceil(o.price * k / 100) * 100;
-    if (price >= min) {
-      u.balance -= price; u.bought.push(id); u.inv.push({ id: uid(), model: id, cond: o.cond, defects: [...o.defects], paid: price });
-      xp(u, 12); log(u, `Сторговал ${model(id).name}`, -price);
-      return `Продавец согласен! Купил за ${price} ₽`;
+  chatOpen(u, { model: id, lot }) {
+    const key = lot ? 's:' + lot : `b:${id}:${u.day}`;
+    if (u.chats[key]) return;
+    let chat;
+    if (lot) {
+      const l = db.lots.find(x => x.id === lot && x.seller === u.id) || fail('Объявление не найдено');
+      if (!l.offer) fail('Покупателя уже нет');
+      chat = { side: 'buyer', lot, model: l.item.model, name: `${l.offer.type} покупатель`, price: l.offer.price, limit: Math.round(Math.max(l.offer.price, l.offer.max) / 100) * 100, cond: l.item.cond,
+        msgs: [{ text: `Привет! Увидел ${model(l.item.model).name}. Дам ${l.offer.price} ₽` }] };
+    } else {
+      const o = shopOffers(u).find(x => x.model === id) || fail('Объявление уже снято');
+      const h = crypto.createHash('md5').update(`hag:${id}:${u.day}`).digest();
+      const names = ['Артём', 'Даша', 'Руслан', 'Марина', 'Игорь', 'Алина', 'Тимур', 'Олег', 'Света', 'Денис'];
+      chat = { side: 'seller', model: id, name: names[h[1] % names.length], price: o.price, limit: Math.ceil(o.price * (0.82 + h[0] / 255 * 0.15) / 100) * 100, cond: o.cond, defects: o.defects,
+        msgs: [{ text: `Объявление: ${model(id).name}, ${o.price} ₽. Пиши, отвечу` }] };
     }
-    const tries = u.haggle.tries[id] = (u.haggle.tries[id] || 0) + 1;
-    if (price < min * 0.75 || tries >= 3) { u.bought.push(id); return 'Продавец обиделся и перестал отвечать'; }
-    const counter = Math.min(o.price, Math.ceil(Math.max(min, (price + o.price) / 2) / 100) * 100);
-    return `«Дёшево! Отдам за ${counter} ₽». Осталось попыток: ${3 - tries}`;
+    u.chats[key] = { ...chat, day: u.day, tries: 0, rude: 0, at: Date.now() };
+    for (const old of Object.keys(u.chats).sort((x, y) => u.chats[y].at - u.chats[x].at).slice(20)) delete u.chats[old];
+  },
+  chatSend(u, { key, text }) {
+    const c = Object.hasOwn(u.chats, key) ? u.chats[key] : fail('Чат не найден');
+    text = String(text || '').trim().slice(0, 200);
+    if (!text) fail('Напиши сообщение');
+    if (c.closed) fail('Диалог уже закончен');
+    let offer, l;
+    if (c.side === 'seller') {
+      offer = c.day === u.day && shopOffers(u).find(x => x.model === c.model);
+      if (!offer) { c.closed = true; return 'Объявление уже неактуально'; }
+    } else {
+      l = db.lots.find(x => x.id === c.lot && x.seller === u.id);
+      if (!l?.offer) { c.closed = true; return 'Покупатель уже ушёл'; }
+    }
+    const before = { price: c.price, tries: c.tries };
+    const res = chat.answer(c, text, (c.defects || []).map(k => DEFECTS[k].name.toLowerCase()).join(', '));
+    if (res.deal && offer) {
+      if (u.balance < res.deal || u.inv.length + u.parcels.length >= u.warehouseCap) { Object.assign(c, before); fail(u.balance < res.deal ? 'Не хватает денег' : 'Склад заполнен'); }
+      u.balance -= res.deal; u.bought.push(c.model); u.inv.push({ id: uid(), model: c.model, cond: offer.cond, defects: [...offer.defects], paid: res.deal });
+      xp(u, 12); log(u, `Сторговал ${model(c.model).name}`, -res.deal);
+    }
+    c.msgs.push({ me: true, text }, { text: res.reply }); c.msgs.splice(0, c.msgs.length - 40); c.at = Date.now();
+    if (res.deal) c.msgs.push({ system: true, text: offer ? 'Сделка! Телефон в «Мои тел.»' : 'Сделка! Деньги на счёте' });
+    if (res.deal || res.end) c.closed = true;
+    if (l) {
+      if (res.deal) closeSale(l, res.deal);
+      else if (res.end) l.offer = null;
+      else l.offer.price = c.price;
+    } else if (res.end) u.bought.push(c.model);
+    u.pending = { key, text, draft: res.reply };
   },
   bid(u, { lot, price }) {
     const l = db.lots.find(x => x.id === lot) || fail('Уже продано');
@@ -363,7 +393,7 @@ function state(u) {
       players: Object.values(db.users).map(p => ({ id: p.id, name: p.name, balance: p.balance, role: roleOf(p) })),
       log: role === 'junior' ? [] : (db.adminLog || []).slice(0, 30),
     } : null,
-    me: { ...u, warehouseCost: 50000 + Math.floor((u.warehouseCap - 10) / 10) * 35000, staffCount:u.staff.length, inv: u.inv.map(i => ({ ...i, value: worth(i, u.day), fixes: (i.defects || []).map(k => ({ key: k, cost: fixCost(model(i.model), k) })) })) },
+    me: { ...u, chats: Object.fromEntries(Object.entries(u.chats).map(([k, { limit, ...c }]) => [k, c])), haggle: undefined, pending: undefined, warehouseCost: 50000 + Math.floor((u.warehouseCap - 10) / 10) * 35000, staffCount:u.staff.length, inv: u.inv.map(i => ({ ...i, value: worth(i, u.day), fixes: (i.defects || []).map(k => ({ key: k, cost: fixCost(model(i.model), k) })) })) },
     buyback:specialOffers(u,'buyback'), auctions:specialOffers(u,'auction'), storePrice:250000+u.stores.length*175000, shop: shopOffers(u), wb: onSale().map(m => ({ model: m.id, price: wbPrice(m, u.day) })), myRating: rating(u),
     lots: db.lots.map(l => ({ id: l.id, price: l.price, model: l.item.model, cond: l.item.cond,
       mine: l.seller === u.id, seller: db.users[l.seller].name, rating: rating(db.users[l.seller]), ref: worth(l.item, u.day), defects: l.item.defects || [], bid: l.seller === u.id && l.bid ? { price: l.bid.price, name: db.users[l.bid.by]?.name } : null, myBid: l.bid?.by === u.id ? l.bid.price : null, offer: l.seller === u.id && l.offer ? { type: l.offer.type, price: l.offer.price } : null })),
@@ -384,7 +414,7 @@ http.createServer((req, res) => {
   if (req.method !== 'POST' || url !== '/api') return send(res, 404, '');
   let raw = '';
   req.on('data', c => { raw += c; if (raw.length > 4e5) req.destroy(); });
-  req.on('end', () => {
+  req.on('end', async () => {
     try {
       const { initData = '', action, data = {}, opId } = JSON.parse(raw);
       const tg = auth(String(initData));
@@ -399,6 +429,11 @@ http.createServer((req, res) => {
         if (!opId) fail('Нет opId');
         if (!Object.hasOwn(db.ops, key)) { note = actions[action](u, data); db.ops[key] = Date.now(); }
         for (const k in db.ops) if (Date.now() - db.ops[k] > 864e5) delete db.ops[k];
+      }
+      const p = u.pending; delete u.pending;
+      if (p) { // ответ нейросетью, если она настроена
+        const c = u.chats[p.key], said = await chat.rephrase(c, p.text, p.draft);
+        const m = c.msgs.findLast(x => !x.me && x.text === p.draft); if (m) m.text = said;
       }
       save();
       send(res, 200, JSON.stringify({ ...state(u), note }));
