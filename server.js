@@ -5,6 +5,19 @@ const TOKEN = process.env.BOT_TOKEN || '';
 const DEV = process.env.DEV === '1';           // только для локальной проверки
 const PORT = process.env.PORT || 3000;
 const DB = path.join(__dirname, 'db.json'), IMG = path.join(__dirname, 'img');
+const OWNER = String(process.env.OWNER_ID || '').trim();   // Telegram ID владельца
+const ROLES = { owner: 'Владелец', admin: 'Админ', junior: 'Младший админ', tester: 'Тестер' };
+const BUSINESS = {
+  kiosk: { name: 'Киоск аксессуаров', price: 40000, income: 1500 },
+  service: { name: 'Сервисный центр', price: 120000, income: 5000 },
+  shop: { name: 'Магазин смартфонов', price: 300000, income: 13000 },
+  stock: { name: 'Оптовый склад', price: 700000, income: 32000 },
+  premium: { name: 'Премиальный салон', price: 2000000, income: 100000 },
+};
+const roleOf = u => OWNER && u.id === OWNER ? 'owner' : u.role || null;
+const need = (u, ...roles) => { if (!roles.includes(roleOf(u))) fail('Нет доступа'); };
+const audit = (u, text) => { (db.adminLog ??= []).unshift({ t: Date.now(), who: u.name, text }); db.adminLog.length = Math.min(db.adminLog.length, 200); };
+const player = id => Object.hasOwn(db.users, String(id)) ? db.users[String(id)] : fail('Игрок не найден');
 const CONDITIONS = { 'Новый': 1, 'Как новый': .9, 'Отличное': .8, 'Хорошее': .7, 'Удовлетворительное': .55, 'Плохое': .4 };
 
 const db = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB)) : { users: {}, lots: [], ops: {} };
@@ -29,7 +42,7 @@ function shopOffers(u) {
 
 // Заполняет поля у старых и новых игроков
 const prepare = u => {
-  u.day ??= 1; u.bought ??= []; u.ratings ??= {}; u.canRate ??= [];
+  u.biz ??= {}; u.slept ??= 0; u.day ??= 1; u.bought ??= []; u.ratings ??= {}; u.canRate ??= [];
   u.code ??= crypto.randomBytes(4).toString('hex');
   return u;
 };
@@ -117,19 +130,53 @@ const actions = {
     if (!u.canRate.some(x => x.code === seller.code)) u.canRate.push({ code: seller.code, name: seller.name });
     xp(u, 10); closeSale(l, l.price);
   },
+  buyBiz(u, { key }) {
+    const b = Object.hasOwn(BUSINESS, key) ? BUSINESS[key] : fail('Нет такого бизнеса');
+    const lvl = u.biz[key] || 0, cost = b.price * (lvl + 1);
+    if (lvl >= 5) fail('Уже максимальный уровень');
+    if (u.balance < cost) fail('Не хватает денег');
+    u.balance -= cost; u.biz[key] = lvl + 1; xp(u, 50); log(u, `${lvl ? 'Улучшил' : 'Купил'}: ${b.name}`, -cost);
+  },
+  setRole(u, { id, role }) {
+    need(u, 'owner');
+    const p = player(id);
+    if (p.id === OWNER) fail('Роль владельца не меняется');
+    if (!['admin', 'junior', 'tester', 'none'].includes(role)) fail('Нет такой роли');
+    p.role = role === 'none' ? null : role; audit(u, `${p.name}: роль ${ROLES[role] || 'снята'}`);
+  },
+  money(u, { id, sum }) {
+    need(u, 'owner', 'admin');
+    const p = player(id); sum = Number(sum);
+    if (!Number.isSafeInteger(sum) || !sum || Math.abs(sum) > 1e9) fail('Неверная сумма');
+    p.balance = Math.max(0, p.balance + sum); log(p, 'Изменение от администрации', sum); audit(u, `${p.name}: ${sum} ₽`);
+  },
+  testMoney(u) { need(u, 'owner', 'tester'); u.balance += 100000; log(u, 'Тестовые деньги', 100000); audit(u, 'взял тестовые 100000 ₽'); },
+  photo(u, { model: id, data }) {
+    need(u, 'owner', 'admin', 'junior');
+    const m = model(id) || fail('Нет такой модели');
+    const buf = Buffer.from(String(data), 'base64');
+    if (buf.length > 250000 || buf[0] !== 0xff || buf[1] !== 0xd8) fail('Нужна картинка поменьше');
+    fs.mkdirSync(IMG, { recursive: true }); fs.writeFileSync(path.join(IMG, m.id + '.jpg'), buf); audit(u, `фото: ${m.name}`);
+    return 'Фото сохранено';
+  },
   sleep(u) {
+    const wait = Math.ceil((u.slept + 60000 - Date.now()) / 1000);
+    if (wait > 0) fail(`Ты только проснулся. Подожди ${wait} сек.`);
+    u.slept = Date.now();
     const food = Math.min(u.balance, 300);
     u.day++; u.bought = []; u.balance -= food; log(u, `День ${u.day}: еда и жильё`, -food);
     let came = 0;
+    const income = Object.entries(u.biz).reduce((s, [k, l]) => s + BUSINESS[k].income * l, 0);
+    if (income) { u.balance += income; u.profit += income; log(u, 'Доход с бизнесов', income); }
     for (const lot of db.lots.filter(l => l.seller === u.id)) {
       const had = lot.offer; lot.offer = null; visit(lot, 3); lot.checked = Date.now();
       if (lot.offer) came++; else lot.offer = had;
     }
-    return `Наступил день ${u.day}. Новых предложений: ${came}`;
+    return `Наступил день ${u.day}. Новых предложений: ${came}` + (income ? `. Бизнес принёс ${income} ₽` : '');
   },
   transfer(u, { to, sum }) {
     sum = Number(sum);
-    if (u.deals < 3) fail('Переводы откроются после 3 продаж');
+    if (u.deals < 3 && !roleOf(u)) fail('Переводы откроются после 3 продаж');
     if (!Number.isSafeInteger(sum) || sum < 1) fail('Неверная сумма');
     const r = Object.values(db.users).find(x => x.code === String(to).trim().toLowerCase()) || fail('Получатель не найден');
     if (r.id === u.id) fail('Это твой счёт');
@@ -148,13 +195,19 @@ const actions = {
 };
 
 function state(u) {
+  const role = roleOf(u);
   return {
+    role, roles: ROLES, business: BUSINESS,
+    staff: role && role !== 'tester' ? {
+      players: Object.values(db.users).map(p => ({ id: p.id, name: p.name, balance: p.balance, role: roleOf(p) })),
+      log: role === 'junior' ? [] : (db.adminLog || []).slice(0, 30),
+    } : null,
     me: { ...u, inv: u.inv.map(i => ({ ...i, value: market(model(i.model), i.cond, u.day) })) },
     shop: shopOffers(u), myRating: rating(u),
     lots: db.lots.map(l => ({ id: l.id, price: l.price, model: l.item.model, cond: l.item.cond,
       mine: l.seller === u.id, seller: db.users[l.seller].name, rating: rating(db.users[l.seller]), ref: market(model(l.item.model), l.item.cond, u.day), offer: l.seller === u.id && l.offer ? { type: l.offer.type, price: l.offer.price } : null })),
     top: Object.values(db.users).sort((a, b) => b.profit - a.profit).slice(0, 20).map(x => ({ name: x.name, profit: x.profit })),
-    catalog: catalog.map(m => ({ ...m, photo: fs.existsSync(path.join(IMG, m.id + '.jpg')) })),
+    catalog: catalog.map(m => ({ ...m, photo: fs.statSync(path.join(IMG, m.id + '.jpg'), { throwIfNoEntry: false })?.mtimeMs | 0 })),
   };
 }
 
@@ -169,7 +222,7 @@ http.createServer((req, res) => {
   }
   if (req.method !== 'POST' || url !== '/api') return send(res, 404, '');
   let raw = '';
-  req.on('data', c => { raw += c; if (raw.length > 1e4) req.destroy(); });
+  req.on('data', c => { raw += c; if (raw.length > 4e5) req.destroy(); });
   req.on('end', () => {
     try {
       const { initData = '', action, data = {}, opId } = JSON.parse(raw);
@@ -193,7 +246,7 @@ http.createServer((req, res) => {
       send(res, 400, JSON.stringify({ error: e.user ? e.message : 'Ошибка сервера' }));
     }
   });
-}).listen(PORT, () => console.log('PHONE TYCOON на порту ' + PORT));
+}).listen(PORT, () => console.log(`PHONE TYCOON на порту ${PORT}, игроков в базе: ${Object.keys(db.users).length}, владелец ${OWNER ? 'задан' : 'не задан'}`));
 
 // Бот: отвечает на сообщения кнопкой запуска мини-аппа. Нужна переменная WEBAPP_URL (https-адрес игры)
 const APP_URL = process.env.WEBAPP_URL || '';

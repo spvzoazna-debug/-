@@ -23,7 +23,7 @@ h1{font-size:24px;padding:6px 2px 12px}
 .grow{flex:1;min-width:0}small{color:#a5a7b8}.good{color:#4ade80}.bad{color:#f87171}
 .btn{background:#3d7bfd;color:#fff;border:0;border-radius:10px;padding:9px 13px;margin:7px 6px 0 0;font:600 14px system-ui}
 .btn.alt{background:#34354a}
-input{width:100%;background:#17171f;color:#fff;border:1px solid #34354a;border-radius:12px;padding:11px;margin-bottom:10px;font:16px system-ui}
+select,input{width:100%;background:#17171f;color:#fff;border:1px solid #34354a;border-radius:12px;padding:11px;margin-bottom:10px;font:16px system-ui}
 .chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
 .chips button{flex:none;background:#17171f;color:#cfd0dd;border:0;border-radius:20px;padding:8px 13px;font:13px system-ui}
 .chips button.on{background:#fff;color:#000}
@@ -44,6 +44,14 @@ input{width:100%;background:#17171f;color:#fff;border:1px solid #34354a;border-r
 .pill button{background:#6669;color:#fff;border:1px solid #fff3;border-radius:22px;padding:10px 34px;font:600 15px system-ui}
 .dock{display:flex;justify-content:space-around;padding:12px 6px;border-radius:38px;background:#88888866}
 .badge{color:#fff;text-shadow:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid .card{flex-direction:column;margin:0;padding:8px;gap:6px;font-size:13px}
+.grid .card .grow{display:flex;flex-direction:column;align-items:flex-start}.grid .card .grow>div{margin-top:auto;width:100%}
+.grid .card .btn{width:100%}.grid .ph{width:100%;height:150px;object-fit:contain;font-size:48px}
+.grid>.card:only-child{grid-column:1/-1}
+.big{flex:none;width:70%;aspect-ratio:672/686;border-radius:28px;border:1px solid #fff3;color:#fff;background:linear-gradient(145deg,#666a,#222c);font:700 22px system-ui}
+.big b{display:block;font-size:76px;margin-bottom:8px;color:transparent;text-shadow:0 0 0 #111}
+.dock .app span{color:#fff}
 </style></head><body>
 <div id="phone">
   <div id="status"><span id="time"></span><span id="day"></span><span>5G 🔋</span></div>
@@ -54,14 +62,14 @@ input{width:100%;background:#17171f;color:#fff;border:1px solid #34354a;border-r
 <script>
 const tg = window.Telegram?.WebApp; tg?.ready(); tg?.expand();
 const initData = tg?.initData || 'dev:' + (new URLSearchParams(location.search).get('user') || 'tester');
-const APPS = { market: ['🛒', '#00a862', 'Барахолка'], mine: ['📦', '#f59e0b', 'Мои тел.'], ads: ['📣', '#8b5cf6', 'Объявления'], bank: ['🏦', '#2563eb', 'Банк'], sleep: ['🌙', '#312e81', 'Сон'], top: ['🏆', '#dc2626', 'Рейтинг'], me: ['👤', '#4b5563', 'Профиль'] };
+const APPS = { market: ['🛒', '#00a862', 'Барахолка'], mine: ['📦', '#f59e0b', 'Мои тел.'], ads: ['📣', '#8b5cf6', 'Объявления'], bank: ['🏦', '#2563eb', 'Банк'], sleep: ['🌙', '#312e81', 'Сон'], biz: ['🏢', '#0d9488', 'Бизнес'], admin: ['🛠️', '#7c2d12', 'Админка'], top: ['🏆', '#dc2626', 'Рейтинг'], me: ['👤', '#4b5563', 'Профиль'] };
 const SORTS = { deal: 'Выгодные', cheap: 'Дешёвые', rich: 'Дорогие', fresh: 'Новые', star: 'По рейтингу' };
-let S, app = 'home', sort = 'deal', query = '', busy = false;
+let pid = null, pfind = '', S, app = 'home', sort = 'deal', query = '', busy = false;
 const $ = id => document.getElementById(id);
 const rub = n => n.toLocaleString('ru') + ' ₽';
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const M = id => S.catalog.find(m => m.id === id);
-const pic = m => m.photo ? `<img class="ph" loading="lazy" src="img/${m.id}.jpg">` : '<div class="ph">📱</div>';
+const pic = m => m.photo ? `<img class="ph" loading="lazy" src="img/${m.id}.jpg?v=${m.photo}">` : '<div class="ph">📱</div>';
 const card = (m, info, btns) => `<div class="card">${pic(m)}<div class="grow"><b>${m.name}</b><br><small>${m.brand} · ${m.year}</small><br>${info}<div>${btns}</div></div></div>`;
 const box = html => `<div class="card"><div class="grow">${html}</div></div>`;
 const btn = (label, a, d = {}, cls = '') => `<button class="btn ${cls}" data-a="${a}" data-d='${JSON.stringify(d)}'>${label}</button>`;
@@ -105,25 +113,34 @@ function marketList() {
 const screens = {
   home: () => {
     const offers = S.lots.filter(l => l.mine && l.offer).length;
-    const ico = (k, glyph, name, extra = '') => `<button class="app" data-open="${k}" ${extra}><div class="glass">${glyph}${k === 'ads' && offers ? `<em class="badge">${offers}</em>` : ''}</div>${name ? `<span>${name}</span>` : ''}</button>`;
-    const quick = (s, glyph, name) => ico('market', glyph, name, `data-quick="${s}"`);
+    const ico = (k, glyph, name) => `<button class="app" data-open="${k}"><div class="glass">${glyph}${k === 'ads' && offers ? `<em class="badge">${offers}</em>` : ''}</div><span>${name}</span></button>`;
     return `<div class="home"><div class="moon"></div>
       <div class="row"><img class="widget" src="img/widget1.jpg" alt=""><div class="col">${ico('ads', '📣', 'Объявления')}${ico('top', '🏆', 'Рейтинг')}${ico('me', '👤', 'Профиль')}</div></div>
-      <div class="row"><div class="col">${quick('deal', '🔥', 'Выгодные')}${quick('cheap', '🏷️', 'Дешёвые')}${quick('fresh', '✨', 'Новые')}</div><img class="widget" src="img/widget2.jpg" alt=""></div>
+      <div class="row"><div class="col">${ico('biz', '🏢', 'Бизнес')}${S.role ? ico('admin', '🛠️', 'Админка') : ''}</div><button class="big" data-open="market"><b>🛒</b>Барахолка</button></div>
       <div class="pill"><button data-open="market">поиск</button><span>День ${S.me.day} · ${rub(S.me.balance)}</span></div>
-      <div class="dock">${ico('market', '🛒', '')}${ico('mine', '📱', '')}${ico('bank', '🏦', '')}${ico('sleep', '🌙', '')}</div></div>`;
+      <div class="dock">${ico('mine', '📱', 'Мои тел.')}${ico('bank', '🏦', 'Банк')}${ico('sleep', '🌙', 'Сон')}</div></div>`;
+  },
+  biz: () => Object.entries(S.business).map(([k, b]) => { const l = S.me.biz[k] || 0; return box(`<b>${b.name}</b>${l ? ` · уровень ${l}` : ''}<br><small>Доход за день: ${rub(b.income * (l || 1))}</small><br>${l < 5 ? btn(`${l ? 'Улучшить' : 'Купить'} за ${rub(b.price * (l + 1))}`, 'buyBiz', { key: k }) : 'Максимум'}`); }).join('') + box('<small>Деньги с бизнесов приходят, когда ложишься спать.</small>'),
+  admin: () => {
+    const r = S.role, st = S.staff;
+    let html = box(`Твоя роль: <b>${S.roles[r] || 'нет'}</b>${r === 'owner' || r === 'tester' ? '<br>' + btn('+100 000 ₽ себе (тест)', 'testMoney') : ''}`);
+    if (!st) return html;
+    html += box(`<b>Фото телефона</b><br><small>Выбери модель, потом картинку из галереи</small><select id="pm">${S.catalog.map(m => `<option value="${m.id}" ${m.id === pid ? 'selected' : ''}>${m.photo ? '✅' : '▫️'} ${m.brand} ${m.name}</option>`).join('')}</select><input type="file" id="pf" accept="image/*">`);
+    html += `<input id="pq" placeholder="Найти игрока по имени или ID" value="${esc(pfind)}"><div id="players">${players()}</div>`;
+    return html + (st.log.length ? box('<b>Журнал</b>' + st.log.map(x => `<br><small>${esc(x.who)}: ${esc(x.text)}</small>`).join('')) : '');
   },
   market: () => `<input id="q" placeholder="Поиск: iPhone, Samsung…" value="${esc(query)}"><div class="chips">${Object.entries(SORTS).map(([k, n]) => `<button class="${k === sort ? 'on' : ''}" data-sort="${k}">${n}</button>`).join('')}</div>` +
-    S.me.canRate.map(r => box(`Оцени продавца <b>${esc(r.name)}</b><br>${[1, 2, 3, 4, 5].map(n => btn(n + '★', 'rate', { code: r.code, stars: n }, 'alt')).join('')}`)).join('') + `<div id="list">${marketList()}</div>`,
+    S.me.canRate.map(r => box(`Оцени продавца <b>${esc(r.name)}</b><br>${[1, 2, 3, 4, 5].map(n => btn(n + '★', 'rate', { code: r.code, stars: n }, 'alt')).join('')}`)).join('') + `<div id="list" class="grid">${marketList()}</div>`,
   mine: () => S.me.inv.map(i => card(M(i.model), `${i.cond}<br><small>Купил за ${rub(i.paid)} · рынок ${rub(i.value)}</small>`, btn('Продать', 'sell', { item: i.id, value: i.value }))).join('') || box('Пусто. Загляни в Барахолку.'),
   ads: () => S.lots.filter(l => l.mine).map(l => card(M(l.model),
     `${l.cond} · <b>${rub(l.price)}</b><br>${diff(l.price, l.ref)}` + (l.offer ? `<br>💬 ${l.offer.type} покупатель: <b>${rub(l.offer.price)}</b>` : '<br><small>Ждём покупателя</small>'),
     (l.offer ? btn('Принять', 'answer', { lot: l.id, choice: 'accept' }) + btn('Торг', 'counter', { lot: l.id }, 'alt') + btn('Отказать', 'answer', { lot: l.id, choice: 'no' }, 'alt') : btn('Обновить', 'state', {}, 'alt')) + btn('Снять', 'cancel', { lot: l.id }, 'alt'))).join('') || box('Объявлений нет. Выставь телефон из «Мои тел.».'),
-  bank: () => box(`<small>Мой счёт</small><h1>${rub(S.me.balance)}</h1>Код для переводов: <b>${S.me.code}</b><br>${btn('Перевести', 'transfer')}<br><small>Откроется после 3 продаж</small>`) +
+  bank: () => box(`<small>Мой счёт</small><h1>${rub(S.me.balance)}</h1>Мой код для переводов: <b>${S.me.code}</b>`) +
+    box(`<b>Перевод</b><br><input id="tto" placeholder="Код получателя"><input id="tsum" inputmode="numeric" placeholder="Сумма, ₽">${btn('Перевести', 'transfer')}${S.me.deals < 3 && !S.role ? '<br><small>Откроется после 3 продаж</small>' : ''}`) +
     box('<b>Операции</b>' + (S.me.history.map(h => `<br><small>${esc(h.text)}</small> <span class="${h.sum > 0 ? 'good' : 'bad'}">${h.sum > 0 ? '+' : ''}${rub(h.sum)}</span>`).join('') || '<br><small>Пока пусто</small>')),
   sleep: () => box(`<h1>🌙 День ${S.me.day}</h1>Поспи до утра: придут покупатели, появятся новые объявления и поменяются цены.<br><small>Ночь стоит 300 ₽ (еда и жильё)</small><br>${btn('Лечь спать', 'sleep')}`),
   top: () => box('<b>Топ по прибыли</b>' + S.top.map((t, i) => `<br>${i + 1}. ${esc(t.name)}: ${rub(t.profit)}`).join('')),
-  me: () => box(`<b>${esc(S.me.name)}</b><br>Уровень ${S.me.level} · опыт ${S.me.xp}<br>Сделок: ${S.me.deals}<br>Прибыль: ${rub(S.me.profit)}<br>Рейтинг: ${S.myRating ? '★ ' + S.myRating : 'пока нет'}`),
+  me: () => box(`<b>${esc(S.me.name)}</b><br>Уровень ${S.me.level} · опыт ${S.me.xp}<br>Сделок: ${S.me.deals}<br>Прибыль: ${rub(S.me.profit)}<br>Рейтинг: ${S.myRating ? '★ ' + S.myRating : 'пока нет'}<br>Твой Telegram ID: <b>${S.me.id}</b>`),
 };
 
 function render() {
@@ -137,14 +154,34 @@ tg?.BackButton?.onClick(() => open('home'));
 document.addEventListener('input', e => { if (e.target.id === 'q') { query = e.target.value; $('list').innerHTML = marketList(); } });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.closest('#modal')) return;
-  if (b.dataset.quick) sort = b.dataset.quick;
   if (b.dataset.open) return open(b.dataset.open);
   if (b.dataset.sort) { sort = b.dataset.sort; return render(); }
   const a = b.dataset.a, d = JSON.parse(b.dataset.d);
   if (a === 'sell') { const price = await dialog('Твоя цена, ₽', d.value); if (price) { await api('list', { item: d.item, price }); } }
   else if (a === 'counter') { const price = await dialog('Встречная цена, ₽', ''); if (price) api('answer', { lot: d.lot, choice: 'counter', price }); }
-  else if (a === 'transfer') { const to = await dialog('Код получателя', ''); if (!to) return; const sum = await dialog('Сумма, ₽', ''); if (sum) api('transfer', { to, sum }); }
+  else if (a === 'transfer') api('transfer', { to: $('tto').value, sum: $('tsum').value });
+  else if (a === 'money') { const sum = await dialog('Сколько добавить? С минусом, чтобы забрать', ''); if (sum) api('money', { id: d.id, sum }); }
   else api(a, d);
+});
+function players() {
+  return S.staff.players.filter(p => (p.name + p.id).toLowerCase().includes(pfind.toLowerCase())).slice(0, 30).map(p => box(
+    `<b>${esc(p.name)}</b> ${p.role ? '· ' + S.roles[p.role] : ''}<br><small>ID ${p.id} · ${rub(p.balance)}</small><br>` +
+    (S.role !== 'junior' ? btn('Деньги', 'money', { id: p.id }) : '') +
+    (S.role === 'owner' && p.role !== 'owner' ? [['admin', 'Админ'], ['junior', 'Мл. админ'], ['tester', 'Тестер'], ['none', 'Снять']].map(([role, n]) => btn(n, 'setRole', { id: p.id, role }, 'alt')).join('') : ''))).join('');
+}
+document.addEventListener('input', e => { if (e.target.id === 'pq') { pfind = e.target.value; $('players').innerHTML = players(); } });
+document.addEventListener('change', e => {
+  if (e.target.id === 'pm') pid = e.target.value;
+  if (e.target.id !== 'pf' || !e.target.files[0]) return;
+  const id = $('pm').value, img = new Image(); pid = id;
+  img.onload = () => { // уменьшаем перед отправкой
+    const k = Math.min(1, 600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = img.width * k; c.height = img.height * k;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    api('photo', { model: id, data: c.toDataURL('image/jpeg', .8).split(',')[1] }); URL.revokeObjectURL(img.src);
+  };
+  img.onerror = () => dialog('Это не картинка');
+  img.src = URL.createObjectURL(e.target.files[0]);
 });
 $('minput').addEventListener('focus', e => e.target.select());
 api();
