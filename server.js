@@ -37,7 +37,7 @@ const market = (m, cond, day = 1) => {
 };
 function shopOffers(u) {
   const names = Object.keys(CONDITIONS), h = x => crypto.createHash('md5').update(x + ':' + u.day).digest();
-  return catalog.filter(m => !u.bought.includes(m.id)).map(m => {
+  return onSale().filter(m => !u.bought.includes(m.id)).map(m => {
     const d = h('shop' + m.id), cond = names[d[0] % names.length];
     const k = 0.82 + d[1] / 255 * 0.36; // продавцы просят по-разному: бывают выгодные
     const defects = breakage(`${m.id}:${u.day}`, cond);
@@ -66,10 +66,13 @@ function breakage(seed, cond) {
   return list;
 }
 
+// В продаже только модели с фото. Остальные остаются в каталоге, чтобы не пропали уже купленные телефоны
+const onSale = () => catalog.filter(m => fs.existsSync(path.join(IMG, m.id + '.jpg')));
+
 // Предложения скупки и аукциона обновляются по игровому дню
 function specialOffers(u, kind) {
   const count = kind === 'buyback' ? 6 : 4;
-  return catalog.slice().sort((a,b) => {
+  return onSale().sort((a,b) => {
     const ha = crypto.createHash('md5').update(`${kind}:${u.id}:${u.day}:${a.id}`).digest().readUInt32BE(0);
     const hb = crypto.createHash('md5').update(`${kind}:${u.id}:${u.day}:${b.id}`).digest().readUInt32BE(0);
     return ha-hb;
@@ -175,7 +178,7 @@ const actions = {
     xp(u, 10); closeSale(l, l.price);
   },
   buyWB(u, { model: id, price }) {
-    const m = model(id) || fail('Нет такого товара');
+    const m = onSale().find(x => x.id === id) || fail('Нет такого товара');
     const real = wbPrice(m, u.day);
     if (real !== Number(price)) fail('Цена изменилась');
     if (u.balance < real) fail('Не хватает денег');
@@ -319,7 +322,7 @@ function state(u) {
       log: role === 'junior' ? [] : (db.adminLog || []).slice(0, 30),
     } : null,
     me: { ...u, warehouseCost: 50000 + Math.floor((u.warehouseCap - 10) / 10) * 35000, staffCount:u.staff.length, inv: u.inv.map(i => ({ ...i, value: worth(i, u.day), fixes: (i.defects || []).map(k => ({ key: k, cost: fixCost(model(i.model), k) })) })) },
-    buyback:specialOffers(u,'buyback'), auctions:specialOffers(u,'auction'), storePrice:250000+u.stores.length*175000, shop: shopOffers(u), wb: catalog.map(m => ({ model: m.id, price: wbPrice(m, u.day) })), myRating: rating(u),
+    buyback:specialOffers(u,'buyback'), auctions:specialOffers(u,'auction'), storePrice:250000+u.stores.length*175000, shop: shopOffers(u), wb: onSale().map(m => ({ model: m.id, price: wbPrice(m, u.day) })), myRating: rating(u),
     lots: db.lots.map(l => ({ id: l.id, price: l.price, model: l.item.model, cond: l.item.cond,
       mine: l.seller === u.id, seller: db.users[l.seller].name, rating: rating(db.users[l.seller]), ref: worth(l.item, u.day), defects: l.item.defects || [], offer: l.seller === u.id && l.offer ? { type: l.offer.type, price: l.offer.price } : null })),
     top: Object.values(db.users).sort((a, b) => b.profit - a.profit).slice(0, 20).map(x => ({ name: x.name, profit: x.profit })),
