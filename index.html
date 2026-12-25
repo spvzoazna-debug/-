@@ -199,6 +199,34 @@ p.sys{margin:4px auto;background:#ffffff14;font-size:12px;border-radius:12px;tex
 .pager i.on{background:#c026d3;box-shadow:0 0 10px #c026d3}
 .tile{width:66px;height:66px;border-radius:19px;box-shadow:inset 0 1px 0 #ffffff55,0 6px 16px #0008}
 svg.solid{fill:currentColor;stroke:none}
+/* анимации */
+@keyframes up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes bounce{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+@keyframes side{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+.enter>*{animation:up .35s ease both}
+.enter .head,.enter>.tg{animation:side .3s ease both}
+.enter .grid>.card,.enter>.card,.enter>.row,.enter .rows button{animation:up .35s ease both}
+.enter .grid>:nth-child(2),.enter>:nth-child(2),.enter .rows>:nth-child(2){animation-delay:.05s}
+.enter .grid>:nth-child(3),.enter>:nth-child(3),.enter .rows>:nth-child(3){animation-delay:.1s}
+.enter .grid>:nth-child(4),.enter>:nth-child(4),.enter .rows>:nth-child(4){animation-delay:.15s}
+.enter>:nth-child(n+5){animation-delay:.2s}
+.enter .app{animation:bounce .4s cubic-bezier(.2,.9,.3,1.4) both}
+.enter .app:nth-child(4n+2){animation-delay:.04s}.enter .app:nth-child(4n+3){animation-delay:.08s}.enter .app:nth-child(4n){animation-delay:.12s}
+button{transition:transform .12s,filter .12s,background-color .2s}
+button:active{transform:scale(.93);filter:brightness(1.25)}
+.app:active .tile{transform:scale(.88)}.tile{transition:transform .15s}
+#tabs button.on svg{animation:hop .4s ease}
+@keyframes hop{40%{transform:translateY(-5px) scale(1.15)}}
+.badge{animation:beat 1.2s infinite}@keyframes beat{50%{transform:scale(1.25)}}
+#modal{animation:fade .2s}#modal div{animation:bounce .3s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes fade{from{opacity:0}}
+.moonbig{animation:float 3s ease-in-out infinite}@keyframes float{50%{transform:translateY(-14px) rotate(-8deg)}}
+.ava{animation:glow 2.5s ease-in-out infinite}@keyframes glow{50%{box-shadow:0 0 28px #e879f9}}
+.xp i{animation:fill .8s ease both;transform-origin:left}@keyframes fill{from{transform:scaleX(0)}}
+.wallet.gain,.head.gain{animation:gain .9s}.wallet.loss,.head.loss{animation:loss .9s}
+@keyframes gain{30%{transform:scale(1.05);box-shadow:0 0 24px #4ade80;border-color:#4ade80}}
+@keyframes loss{30%{transform:scale(.97);box-shadow:0 0 24px #f87171;border-color:#f87171}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}}
 </style></head><body>
 <div id="phone">
   <div id="status"><span id="time"></span><span id="day"></span><span>5G 🔋</span></div>
@@ -358,6 +386,19 @@ const screens = {
     `<div class="stats">${box(`<small>Прибыль</small><br><b>${rub(S.me.profit)}</b>`)}${box(`<small>Продано</small><br><b>${S.me.deals} шт.</b>`)}</div><div class="rows">${[['top', 'Рейтинг игроков'], ['mine', 'Мои телефоны'], ['ads', 'Мои объявления'], ['bank', 'История операций']].map(([k, n]) => `<button data-open="${k}">${svg(k)}${n}<span>›</span></button>`).join('')}</div>` + box(`<small>Telegram ID: <b>${S.me.id}</b></small>`),
 };
 
+let shown = '', shownBalance = null, enterTimer;
+function animate() {
+  if (app !== shown) {
+    shown = app; const box = $('screen');
+    box.classList.remove('enter'); box.offsetWidth; box.classList.add('enter');
+    clearTimeout(enterTimer); enterTimer = setTimeout(() => box.classList.remove('enter'), 900);
+  }
+  if (shownBalance !== null && shownBalance !== S.me.balance) { // деньги изменились
+    const el = document.querySelector('.wallet') || document.querySelector('.head');
+    el?.classList.add(S.me.balance > shownBalance ? 'gain' : 'loss');
+  }
+  shownBalance = S.me.balance;
+}
 function render() {
   $('time').textContent = new Date().toTimeString().slice(0, 5); $('day').textContent = app === 'home' ? '' : rub(S.me.balance);
   $('phone').classList.toggle('onhome', app === 'home');
@@ -372,6 +413,7 @@ function render() {
     pages.scrollLeft = homePage * pages.clientWidth;
     pages.onscroll = () => { homePage = Math.round(pages.scrollLeft / pages.clientWidth); document.querySelectorAll('.pager i').forEach((d, i) => d.classList.toggle('on', i === homePage)); };
   }
+  animate();
   app === 'home' ? tg?.BackButton?.hide() : tg?.BackButton?.show();
 }
 const openChat = k => { cur = k; draft = ''; open('chat'); };
