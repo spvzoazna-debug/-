@@ -88,6 +88,53 @@ img.ph{background:#fff!important}
 /* Новые разделы Phone Tycoon */
 .neon{background:linear-gradient(145deg,#241044,#11101e);border:1px solid #7135bd;box-shadow:0 0 16px #7928ca22}
 .app .tile{border:1px solid #ffffff22}
+
+/* Тема: фиолетовый неон */
+body{background:#07040f}
+#phone,#phone.onhome{background:radial-gradient(120% 45% at 100% 8%,#4c0f8f88,transparent 60%),radial-gradient(130% 40% at 0% 70%,#35108066,transparent 60%),#0a0614}
+#homebar,#day{display:none}
+#screen{padding-bottom:14px}
+.head{display:flex;align-items:center;gap:12px;margin:2px 0 12px;padding:10px 14px;border-radius:18px;background:#160d2b;border:1px solid #6d28d9aa;box-shadow:0 0 14px #7c3aed33}
+.head button{background:none;border:0;color:#fff;font:28px/1 system-ui;padding:0 6px}
+.head b{flex:1;font-size:18px}
+.card,#modal div{background:#140d26;border:1px solid #4c2a85;border-radius:16px}
+.card{align-items:flex-start}
+input,select{background:#140d26;border:1px solid #4c2a85;border-radius:14px}
+.btn{background:linear-gradient(135deg,#9333ea,#6d28d9);border-radius:12px;box-shadow:0 0 12px #9333ea55}
+.btn.alt{background:#251845;box-shadow:none}
+.ph,img.ph{border-radius:12px}
+.grid{display:flex;flex-direction:column;gap:10px}
+.grid .card{flex-direction:row}
+.grid .card .btn{width:auto}
+.grid .ph{width:80px;height:100px;font-size:34px}
+.chips button{background:#140d26;color:#ddd;border:1px solid #4c2a85}
+.chips button.on,.seg button.on{background:linear-gradient(135deg,#a21cf0,#6d28d9);color:#fff}
+.seg{display:flex;background:#140d26;border:1px solid #4c2a85;border-radius:16px;padding:3px;margin-bottom:10px}
+.seg button{flex:1;background:none;border:0;border-radius:13px;color:#b9a8dd;font:700 15px system-ui;padding:11px}
+#tabs,#tabs:empty{display:flex;margin:0 10px 10px;padding:6px;border-radius:24px;background:#140d26;border:1px solid #4c2a85}
+#tabs button{color:#b9a8dd;border-radius:18px}
+#tabs button.on{color:#fff;background:#6d28d955;box-shadow:0 0 14px #a855f777}
+#tabs i{opacity:.8;filter:none}
+.hero{display:flex;gap:10px;align-items:center;padding:10px;border-radius:22px;background:#140d26;border:1px solid #6d28d9;box-shadow:0 0 18px #7c3aed44;margin-bottom:20px}
+.ava{width:62px;height:62px;flex:none;border-radius:50%;border:2px solid #c026d3;box-shadow:0 0 14px #c026d3;display:flex;align-items:center;justify-content:center;font-size:30px;background:#1f0f3d}
+.who{flex:1;min-width:0;font-size:12px;color:#c4b5fd}.who b{display:block;color:#fff;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xp{height:8px;border-radius:5px;background:#2e2350;margin:5px 0;overflow:hidden}.xp i{display:block;height:100%;background:linear-gradient(90deg,#c026d3,#7c3aed)}
+.wallet{background:#1b1035;border:1px solid #6d28d9;border-radius:16px;color:#fff;font:700 16px system-ui;padding:12px}
+.wallet small{display:block;font-weight:400;font-size:11px;color:#4ade80;margin-top:6px}
+.apps{gap:18px 6px}
+.tile{width:62px;height:62px;border-radius:18px;box-shadow:0 0 14px #7c3aed55;border:1px solid #ffffff33}
+.app{font-size:11px}
+.moonbox{text-align:center;padding:24px 8px}
+.moonbox .moonbig{font-size:120px;filter:drop-shadow(0 0 30px #a855f7)}
+.moonbox h2{font-size:34px;margin:12px 0 8px}.moonbox p{color:#c4b5fd;margin-bottom:18px}
+.moonbox .btn{width:100%;padding:18px;font-size:19px;margin:8px 0 0}
+.bigava{display:flex;gap:16px;align-items:center;margin:8px 0 14px}.bigava .ava{width:104px;height:104px;font-size:52px}
+.bigava .who b{font-size:24px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rows button{display:flex;width:100%;gap:12px;background:#140d26;border:1px solid #4c2a85;border-radius:14px;color:#fff;font:15px system-ui;padding:14px;margin-bottom:6px}
+.rows button span{margin-left:auto;color:#b9a8dd}
+.grid .grow br,.grid .grow>b:first-child+br+small{display:none}
+.grid .grow{gap:4px}.grid .grow>div{margin-top:2px}
 </style></head><body>
 <div id="phone">
   <div id="status"><span id="time"></span><span id="day"></span><span>5G 🔋</span></div>
@@ -151,14 +198,13 @@ function marketList() {
 
 const wbList = () => S.wb.filter(o => (M(o.model).brand + ' ' + M(o.model).name).toLowerCase().includes(query.toLowerCase()))
   .map(o => card(M(o.model), `Новый · <b>${rub(o.price)}</b><br><small>Доставка: после сна</small>`, btn('В корзину', 'buyWB', { model: o.model, price: o.price }))).join('') || box('Ничего не найдено');
+const hero = () => { const l = S.me.level, from = (l - 1) ** 2 * 100, to = l ** 2 * 100;
+  return `<div class="hero"><div class="ava">🕶️</div><div class="who"><b>${esc(S.me.name)}</b>Уровень ${l}<div class="xp"><i style="width:${Math.min(100, (S.me.xp - from) / (to - from) * 100)}%"></i></div>${S.me.xp} / ${to} XP</div><button class="wallet" data-open="bank">${rub(S.me.balance)}<small>День ${S.me.day}</small></button></div>`; };
 const screens = {
   home: () => {
     const offers = S.lots.filter(l => l.mine && l.offer).length;
-    const ico = (k, glyph, color, name) => `<button class="app" data-open="${k}"><div class="tile" style="background:${color}">${glyph}${k === 'ads' && offers ? `<em class="badge">${offers}</em>` : ''}</div>${name ? `<span>${name}</span>` : ''}</button>`;
-    return `<div class="desk">
-      <button class="balance" data-open="bank"><small>День ${S.me.day} · Мой баланс</small><b>${rub(S.me.balance)}</b><small>Уровень ${S.me.level} · сделок ${S.me.deals}</small></button>
-      <div class="apps">${ico('market', '🛒', 'linear-gradient(145deg,#34d399,#059669)', 'Авито')}${ico('wb', '🛍️', 'linear-gradient(145deg,#e879f9,#7e22ce)', 'ВБ')}${ico('mine', '📱', 'linear-gradient(145deg,#fbbf24,#ea5800)', 'Мои телефоны')}${ico('ads', '📣', 'linear-gradient(145deg,#c084fc,#7c3aed)', 'Объявления')}${ico('buyback', '♻️', 'linear-gradient(145deg,#22d3ee,#0e7490)', 'Скупка')}${ico('repair', '🛠️', 'linear-gradient(145deg,#a78bfa,#6d28d9)', 'Ремонт')}${ico('biz', '🏢', 'linear-gradient(145deg,#2dd4bf,#0f766e)', 'Бизнесы')}${ico('staff', '👥', 'linear-gradient(145deg,#60a5fa,#1d4ed8)', 'Сотрудники')}${ico('warehouse', '📦', 'linear-gradient(145deg,#fbbf24,#b45309)', 'Склад')}${ico('auction', '🔨', 'linear-gradient(145deg,#c084fc,#7e22ce)', 'Аукцион')}${ico('chain', '🏬', 'linear-gradient(145deg,#f472b6,#9d174d)', 'Магазины')}${ico('top', '🏆', 'linear-gradient(145deg,#fb7185,#be123c)', 'Рейтинг')}${ico('me', '👤', 'linear-gradient(145deg,#94a3b8,#475569)', 'Профиль')}${S.role ? ico('admin', '🛠️', 'linear-gradient(145deg,#f97316,#7c2d12)', 'Админка') : ''}</div>
-      <div class="dock2">${ico('bank', '🏦', '#ffffffd9', '')}${ico('sleep', '🌙', '#ffffffd9', '')}</div></div>`;
+    const keys = ['market', 'wb', 'mine', 'ads', 'sleep', 'biz', 'bank', 'repair', 'buyback', 'auction', 'warehouse', 'staff', 'chain', 'top', 'me', ...(S.role ? ['admin'] : [])];
+    return hero() + '<div class="apps">' + keys.map(k => { const [glyph, color, name] = APPS[k]; return `<button class="app" data-open="${k}"><div class="tile" style="background:linear-gradient(145deg,${color},#1b0f36)">${glyph}${k === 'ads' && offers ? `<em class="badge">${offers}</em>` : ''}</div>${name}</button>`; }).join('') + '</div>';
   },
   wb: () => `<input id="wq" placeholder="Поиск новых телефонов" value="${esc(query)}">` + (S.me.parcels.length ? box(`📦 В пути: ${S.me.parcels.map(x => M(x.model).name).join(', ')}<br><small>Придёт после сна</small>`) : '') + `<div id="wlist" class="grid">${wbList()}</div>`,
   biz: () => Object.entries(S.business).map(([k, b]) => { const l = S.me.biz[k] || 0; return box(`<b>${b.name}</b>${l ? ` · уровень ${l}` : ''}<br><small>Доход за день: ${rub(b.income * (l || 1))}</small><br>${l < 5 ? btn(`${l ? 'Улучшить' : 'Купить'} за ${rub(b.price * (l + 1))}`, 'buyBiz', { key: k }) : 'Максимум'}`); }).join('') + box('<small>Деньги с бизнесов приходят, когда ложишься спать.</small>'),
@@ -185,7 +231,7 @@ const screens = {
     html += `<input id="pq" placeholder="Найти игрока по имени или ID" value="${esc(pfind)}"><div id="players">${players()}</div>`;
     return html + (st.log.length ? box('<b>Журнал</b>' + st.log.map(x => `<br><small>${esc(x.who)}: ${esc(x.text)}</small>`).join('')) : '');
   },
-  market: () => `<input id="q" placeholder="Поиск: iPhone, Samsung…" value="${esc(query)}"><div class="chips">${Object.entries(SORTS).map(([k, n]) => `<button class="${k === sort ? 'on' : ''}" data-sort="${k}">${n}</button>`).join('')}</div>` +
+  market: () => `<div class="seg"><button class="on">Покупка</button><button data-open="mine">Продажа</button></div><input id="q" placeholder="Поиск: iPhone, Samsung…" value="${esc(query)}"><div class="chips">${Object.entries(SORTS).map(([k, n]) => `<button class="${k === sort ? 'on' : ''}" data-sort="${k}">${n}</button>`).join('')}</div>` +
     S.me.canRate.map(r => box(`Оцени продавца <b>${esc(r.name)}</b><br>${[1, 2, 3, 4, 5].map(n => btn(n + '★', 'rate', { code: r.code, stars: n }, 'alt')).join('')}`)).join('') + `<div id="list" class="grid">${marketList()}</div>`,
   mine: () => S.me.inv.map(i => card(M(i.model), `${i.cond}${flaws(i)}<br><small>Купил за ${rub(i.paid)} · рынок ${rub(i.value)}</small>`, btn('Продать', 'sell', { item: i.id, value: i.value }) + fixes(i))).join('') || box('Пусто. Загляни в Авито.'),
   ads: () => S.lots.filter(l => l.mine).map(l => card(M(l.model),
@@ -194,18 +240,19 @@ const screens = {
   bank: () => box(`<small>Мой счёт</small><h1>${rub(S.me.balance)}</h1>Мой код для переводов: <b>${S.me.code}</b>`) +
     box(`<b>Перевод</b><br><input id="tto" placeholder="Код получателя"><input id="tsum" inputmode="numeric" placeholder="Сумма, ₽">${btn('Перевести', 'transfer')}${S.me.deals < 3 && !S.role ? '<br><small>Откроется после 3 продаж</small>' : ''}`) +
     box('<b>Операции</b>' + (S.me.history.map(h => `<br><small>${esc(h.text)}</small> <span class="${h.sum > 0 ? 'good' : 'bad'}">${h.sum > 0 ? '+' : ''}${rub(h.sum)}</span>`).join('') || '<br><small>Пока пусто</small>')),
-  sleep: () => box(`<h1>🌙 День ${S.me.day}</h1>Поспи до утра: придут покупатели, появятся новые объявления и поменяются цены.<br><small>Ночь стоит 300 ₽ (еда и жильё)</small><br>${btn('Лечь спать', 'sleep')}`),
+  sleep: () => `<div class="moonbox"><div class="moonbig">🌙</div><h2>Отдохни!</h2><p>Пропустить день ${S.me.day} и перейти к следующему?</p>${box('<b>После сна:</b><br><small>• обновятся цены и объявления<br>• придут покупатели и посылки<br>• бизнесы принесут доход<br>• еда и жильё: 300 ₽</small>')}${btn('🛏️ Спать', 'sleep')}<button class="btn alt" data-open="home">Отмена</button></div>`,
   top: () => box('<b>Топ по прибыли</b>' + S.top.map((t, i) => `<br>${i + 1}. ${esc(t.name)}: ${rub(t.profit)}`).join('')),
-  me: () => box(`<b>${esc(S.me.name)}</b><br>Уровень ${S.me.level} · опыт ${S.me.xp}<br>Сделок: ${S.me.deals}<br>Прибыль: ${rub(S.me.profit)}<br>Рейтинг: ${S.myRating ? '★ ' + S.myRating : 'пока нет'}<br>Твой Telegram ID: <b>${S.me.id}</b>`),
+  me: () => `<div class="bigava"><div class="ava">🕶️</div><div class="who"><b>${esc(S.me.name)}</b>Уровень ${S.me.level}<br>${S.me.xp} XP<br>${S.myRating ? '★ ' + S.myRating : 'Рейтинга пока нет'}</div></div>` + box(`<small>Баланс</small><h1>${rub(S.me.balance)}</h1>`) +
+    `<div class="stats">${box(`<small>Прибыль</small><br><b>${rub(S.me.profit)}</b>`)}${box(`<small>Продано</small><br><b>${S.me.deals} шт.</b>`)}</div><div class="rows">${[['top', '🏆 Рейтинг игроков'], ['mine', '📱 Мои телефоны'], ['ads', '📣 Мои объявления'], ['bank', '🏦 История операций']].map(([k, n]) => `<button data-open="${k}">${n}<span>›</span></button>`).join('')}</div>` + box(`<small>Telegram ID: <b>${S.me.id}</b></small>`),
 };
 
 function render() {
   $('time').textContent = new Date().toTimeString().slice(0, 5); $('day').textContent = app === 'home' ? '' : rub(S.me.balance);
   $('phone').classList.toggle('onhome', app === 'home');
-  $('phone').classList.toggle('light', app === 'market' || app === 'wb');
+  $('phone').classList.remove('light');
   $('phone').classList.toggle('wb', app === 'wb');
-  $('tabs').innerHTML = !['market','ads'].includes(app) ? '' : [['market','🔍','Поиск'],['ads','📣','Мои объявления'],['mine','➕','Продать']].map(([k,i,n]) => `<button class="${k === app ? 'on' : ''}" data-open="${k}"><i>${i}</i>${n}</button>`).join('');
-  $('screen').innerHTML = (app === 'home' ? '' : `<h1>${APPS[app][2]}</h1>`) + screens[app]();
+  $('tabs').innerHTML = [['home','🏠','Главная'],['market','🗂️','Каталог'],['biz','💼','Бизнесы'],['me','👤','Профиль']].map(([k,i,n]) => `<button class="${k === app ? 'on' : ''}" data-open="${k}"><i>${i}</i>${n}</button>`).join('');
+  $('screen').innerHTML = (app === 'home' ? '' : `<div class="head"><button data-open="home" aria-label="Назад">‹</button><b>${APPS[app][0]} ${APPS[app][2]}</b></div>`) + screens[app]();
   app === 'home' ? tg?.BackButton?.hide() : tg?.BackButton?.show();
 }
 const open = a => { app = a; query = ''; if (S) { render(); $('screen').scrollTop = 0; api(); } };
