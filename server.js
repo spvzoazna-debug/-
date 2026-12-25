@@ -194,6 +194,48 @@ const actions = {
     if (u.balance < cost) fail('Не хватает денег');
     u.balance -= cost; u.biz[key] = lvl + 1; xp(u, 50); log(u, `${lvl ? 'Улучшил' : 'Купил'}: ${b.name}`, -cost);
   },
+  haggle(u, { model: id, price }) {
+    const o = shopOffers(u).find(x => x.model === id) || fail('Объявление уже снято');
+    price = Number(price);
+    if (!Number.isSafeInteger(price) || price < 100 || price > o.price) fail('Предложи от 100 ₽ и не больше цены продавца');
+    if (u.balance < price) fail('Не хватает денег');
+    if (u.inv.length + u.parcels.length >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
+    if (u.haggle?.day !== u.day) u.haggle = { day: u.day, tries: {} };
+    // Меньше этой суммы продавец не уступит (своя у каждого объявления)
+    const k = 0.82 + crypto.createHash('md5').update(`hag:${id}:${u.day}`).digest()[0] / 255 * 0.15;
+    const min = Math.ceil(o.price * k / 100) * 100;
+    if (price >= min) {
+      u.balance -= price; u.bought.push(id); u.inv.push({ id: uid(), model: id, cond: o.cond, defects: [...o.defects], paid: price });
+      xp(u, 12); log(u, `Сторговал ${model(id).name}`, -price);
+      return `Продавец согласен! Купил за ${price} ₽`;
+    }
+    const tries = u.haggle.tries[id] = (u.haggle.tries[id] || 0) + 1;
+    if (price < min * 0.75 || tries >= 3) { u.bought.push(id); return 'Продавец обиделся и перестал отвечать'; }
+    const counter = Math.min(o.price, Math.ceil(Math.max(min, (price + o.price) / 2) / 100) * 100);
+    return `«Дёшево! Отдам за ${counter} ₽». Осталось попыток: ${3 - tries}`;
+  },
+  bid(u, { lot, price }) {
+    const l = db.lots.find(x => x.id === lot) || fail('Уже продано');
+    price = Number(price);
+    if (l.seller === u.id) fail('Это твоё объявление');
+    if (!Number.isSafeInteger(price) || price < 100 || price >= l.price) fail('Предложи от 100 ₽ и меньше цены продавца');
+    if (u.balance < price) fail('Не хватает денег');
+    if (l.bid && l.bid.by !== u.id && price <= l.bid.price) fail('Кто-то уже предложил не меньше. Предложи больше');
+    l.bid = { by: u.id, price };
+    return 'Предложение отправлено продавцу';
+  },
+  answerBid(u, { lot, accept, price }) {
+    const l = db.lots.find(x => x.id === lot && x.seller === u.id) || fail('Объявление не найдено');
+    if (!l.bid || l.bid.price !== Number(price)) fail('Предложение изменилось, посмотри ещё раз');
+    const buyer = prepare(player(l.bid.by)), sum = l.bid.price;
+    l.bid = null;
+    if (!accept) return;
+    if (buyer.balance < sum || buyer.inv.length + buyer.parcels.length >= buyer.warehouseCap) return 'У покупателя нет денег или места. Предложение снято';
+    buyer.balance -= sum; buyer.inv.push({ ...l.item, paid: sum }); log(buyer, `Сторговал у игрока ${model(l.item.model).name}`, -sum); xp(buyer, 12);
+    if (!buyer.canRate.some(x => x.code === u.code)) buyer.canRate.push({ code: u.code, name: u.name });
+    closeSale(l, sum);
+    return `Продано за ${sum} ₽`;
+  },
   fixDefect(u, { item, key }) {
     const i = u.inv.find(x => x.id === item) || fail('Телефон не найден');
     if (!i.defects?.includes(key)) fail('Эта поломка уже исправлена');
@@ -324,7 +366,7 @@ function state(u) {
     me: { ...u, warehouseCost: 50000 + Math.floor((u.warehouseCap - 10) / 10) * 35000, staffCount:u.staff.length, inv: u.inv.map(i => ({ ...i, value: worth(i, u.day), fixes: (i.defects || []).map(k => ({ key: k, cost: fixCost(model(i.model), k) })) })) },
     buyback:specialOffers(u,'buyback'), auctions:specialOffers(u,'auction'), storePrice:250000+u.stores.length*175000, shop: shopOffers(u), wb: onSale().map(m => ({ model: m.id, price: wbPrice(m, u.day) })), myRating: rating(u),
     lots: db.lots.map(l => ({ id: l.id, price: l.price, model: l.item.model, cond: l.item.cond,
-      mine: l.seller === u.id, seller: db.users[l.seller].name, rating: rating(db.users[l.seller]), ref: worth(l.item, u.day), defects: l.item.defects || [], offer: l.seller === u.id && l.offer ? { type: l.offer.type, price: l.offer.price } : null })),
+      mine: l.seller === u.id, seller: db.users[l.seller].name, rating: rating(db.users[l.seller]), ref: worth(l.item, u.day), defects: l.item.defects || [], bid: l.seller === u.id && l.bid ? { price: l.bid.price, name: db.users[l.bid.by]?.name } : null, myBid: l.bid?.by === u.id ? l.bid.price : null, offer: l.seller === u.id && l.offer ? { type: l.offer.type, price: l.offer.price } : null })),
     top: Object.values(db.users).sort((a, b) => b.profit - a.profit).slice(0, 20).map(x => ({ name: x.name, profit: x.profit })),
     catalog: catalog.map(m => ({ ...m, photo: fs.statSync(path.join(IMG, m.id + '.jpg'), { throwIfNoEntry: false })?.mtimeMs | 0 })),
   };

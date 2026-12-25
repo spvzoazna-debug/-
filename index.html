@@ -221,7 +221,7 @@ function marketList() {
     fresh: (a, b) => (!!b.player - !!a.player) || (!!b.isNew - !!a.isNew) || M(b.model).year - M(a.model).year, star: (a, b) => (b.rating || 0) - (a.rating || 0) };
   return items.sort(by[sort]).map(i => card(M(i.model),
     `${i.cond} · <b>${rub(i.price)}</b>${flaws(i)}<br>${diff(i.price, i.ref)}<br><small>${esc(i.seller)}${i.rating ? ' ★ ' + i.rating : ''}</small>`,
-    btn('Купить', i.a, i.d))).join('') || box('Ничего не найдено. Поспи, появятся новые.');
+    btn('Купить', i.a, i.d) + btn('Торг', i.player ? 'bid' : 'haggle', i.player ? { lot: i.id } : { model: i.model }, 'alt') + (i.myBid ? `<br><small>Ты предложил ${rub(i.myBid)}</small>` : ''))).join('') || box('Ничего не найдено. Поспи, появятся новые.');
 }
 
 const wbList = () => S.wb.filter(o => (M(o.model).brand + ' ' + M(o.model).name).toLowerCase().includes(query.toLowerCase()))
@@ -230,7 +230,7 @@ const hero = () => { const l = S.me.level, from = (l - 1) ** 2 * 100, to = l ** 
   return `<div class="hero"><div class="ava">🕶️</div><div class="who"><b>${esc(S.me.name)}</b>Уровень ${l}<div class="xp"><i style="width:${Math.min(100, (S.me.xp - from) / (to - from) * 100)}%"></i></div>${S.me.xp} / ${to} XP</div><button class="wallet" data-open="bank">${rub(S.me.balance)}<small>День ${S.me.day}</small></button></div>`; };
 const screens = {
   home: () => {
-    const offers = S.lots.filter(l => l.mine && l.offer).length;
+    const offers = S.lots.filter(l => l.mine && (l.offer || l.bid)).length;
     const keys = ['market', 'wb', 'mine', 'ads', 'sleep', 'biz', 'bank', 'repair', 'buyback', 'auction', 'warehouse', 'staff', 'chain', 'top', 'me', ...(S.role ? ['admin'] : [])];
     return hero() + '<div class="apps">' + keys.map(k => { const name = APPS[k][2]; return `<button class="app" data-open="${k}"><div class="tile" style="background:linear-gradient(145deg,${COLORS[k][0]},${COLORS[k][1]})">${svg(k)}${k === 'ads' && offers ? `<em class="badge">${offers}</em>` : ''}</div>${name}</button>`; }).join('') + '</div>';
   },
@@ -263,7 +263,7 @@ const screens = {
     S.me.canRate.map(r => box(`Оцени продавца <b>${esc(r.name)}</b><br>${[1, 2, 3, 4, 5].map(n => btn(n + '★', 'rate', { code: r.code, stars: n }, 'alt')).join('')}`)).join('') + `<div id="list" class="grid">${marketList()}</div>`,
   mine: () => S.me.inv.map(i => card(M(i.model), `${i.cond}${flaws(i)}<br><small>Купил за ${rub(i.paid)} · рынок ${rub(i.value)}</small>`, btn('Продать', 'sell', { item: i.id, value: i.value }) + fixes(i))).join('') || box('Пусто. Загляни в Авито.'),
   ads: () => S.lots.filter(l => l.mine).map(l => card(M(l.model),
-    `${l.cond} · <b>${rub(l.price)}</b>${flaws(l)}<br>${diff(l.price, l.ref)}` + (l.offer ? `<br>💬 ${l.offer.type} покупатель: <b>${rub(l.offer.price)}</b>` : '<br><small>Ждём покупателя</small>'),
+    `${l.cond} · <b>${rub(l.price)}</b>${flaws(l)}<br>${diff(l.price, l.ref)}` + (l.offer ? `<br>💬 ${l.offer.type} покупатель: <b>${rub(l.offer.price)}</b>` : '<br><small>Ждём покупателя</small>') + (l.bid ? `<br>🤝 ${esc(l.bid.name)} предлагает <b>${rub(l.bid.price)}</b><br>${btn('Согласен', 'answerBid', { lot: l.id, accept: true, price: l.bid.price })}${btn('Нет', 'answerBid', { lot: l.id, accept: false, price: l.bid.price }, 'alt')}` : ''),
     (l.offer ? btn('Принять', 'answer', { lot: l.id, choice: 'accept' }) + btn('Торг', 'counter', { lot: l.id }, 'alt') + btn('Отказать', 'answer', { lot: l.id, choice: 'no' }, 'alt') : btn('Обновить', 'state', {}, 'alt')) + btn('Снять', 'cancel', { lot: l.id }, 'alt'))).join('') || box('Объявлений нет. Выставь телефон из «Мои тел.».'),
   bank: () => box(`<small>Мой счёт</small><h1>${rub(S.me.balance)}</h1>Мой код для переводов: <b>${S.me.code}</b>`) +
     box(`<b>Перевод</b><br><input id="tto" placeholder="Код получателя"><input id="tsum" inputmode="numeric" placeholder="Сумма, ₽">${btn('Перевести', 'transfer')}${S.me.deals < 3 && !S.role ? '<br><small>Откроется после 3 продаж</small>' : ''}`) +
@@ -294,6 +294,7 @@ document.addEventListener('click', async e => {
   const a = b.dataset.a, d = JSON.parse(b.dataset.d);
   if (a === 'sell') { const price = await dialog('Твоя цена, ₽', d.value); if (price) { await api('list', { item: d.item, price }); } }
   else if (a === 'counter') { const price = await dialog('Встречная цена, ₽', ''); if (price) api('answer', { lot: d.lot, choice: 'counter', price }); }
+  else if (a === 'haggle' || a === 'bid') { const price = await dialog('Твоя цена, ₽', ''); if (price) api(a, { ...d, price }); }
   else if (a === 'transfer') api('transfer', { to: $('tto').value, sum: $('tsum').value });
   else if (a === 'money') { const sum = await dialog('Сколько добавить? С минусом, чтобы забрать', ''); if (sum) api('money', { id: d.id, sum }); }
   else if (a === 'sleep') nap();
