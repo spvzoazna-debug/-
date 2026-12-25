@@ -162,6 +162,22 @@ svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-l
 p.sys{margin:4px auto;background:#ffffff14;font-size:12px;border-radius:12px;text-align:center}
 #send{display:flex;gap:8px;position:sticky;bottom:0;background:#0a0614;padding:6px 0}
 #send input{margin:0;flex:1}#send .btn{margin:0;width:52px}
+/* чат как в мессенджере */
+.inchat #tabs{display:none}.inchat #screen{padding:0;display:flex;flex-direction:column;overflow:hidden}
+.tg{flex:1;min-height:0;display:flex;flex-direction:column}
+.tgtop,.pin{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#170f2c;border-bottom:1px solid #2f1d57}
+.tgtop button{background:none;border:0;color:#a78bfa;font:32px/1 system-ui;padding:0 6px 4px 0}
+.tgtop i{width:40px;height:40px;border-radius:50%;background:linear-gradient(145deg,#38bdf8,#7c3aed);display:flex;align-items:center;justify-content:center;font:700 18px system-ui}
+.tgtop small,.pin small{display:block;font-size:12px}
+.pin .ph{width:36px;height:44px;font-size:18px}.pin span{flex:1;min-width:0;font-size:13px}
+.tg .msgs{flex:1;min-height:0;overflow-y:auto;padding:12px 10px}.tg .msgs>:first-child{margin-top:auto}
+.msgs em{float:right;font:11px system-ui;opacity:.6;margin:6px 0 -3px 10px}
+.tgfoot{background:#170f2c;padding:6px 8px}
+.quick{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.quick button{flex:none;background:#2a1a4f;color:#e9d5ff;border:1px solid #6d28d9;border-radius:18px;padding:9px 13px;font:13px system-ui}
+.tgfoot #send{position:static;background:none;padding:0}
+.tgfoot #send input{border-radius:22px}.tgfoot #send .btn{width:44px;height:44px;border-radius:50%;padding:0}
+.tgfoot p.sys{text-align:center}
 </style></head><body>
 <div id="phone">
   <div id="status"><span id="time"></span><span id="day"></span><span>5G 🔋</span></div>
@@ -243,8 +259,15 @@ let cur = null, draft = '';
 const screens = {
   chats: () => Object.entries(S.me.chats).sort((a, b) => b[1].at - a[1].at).map(([k, c]) => `<button class="row" data-a="openChat" data-d='${JSON.stringify({ key: k })}'><i>${esc(c.name[0])}</i><span><b>${esc(c.name)} · ${M(c.model).name}</b><small>${esc(c.msgs.at(-1).text)}</small></span></button>`).join('') || box('Чатов пока нет. Нажми «Написать» под объявлением в Авито.'),
   chat: () => { const c = S.me.chats[cur]; if (!c) return box('Чат не найден');
-    return `<div class="who2"><b>${esc(c.name)}</b><small>${M(c.model).name} · ${rub(c.price)}</small></div><div class="msgs">${c.msgs.map(m => `<p class="${m.system ? 'sys' : m.me ? 'me' : ''}">${esc(m.text)}</p>`).join('')}</div>` +
-      (c.closed ? '<p class="sys">Диалог закончен</p>' : `<form id="send"><input id="msg" maxlength="200" autocomplete="off" placeholder="Сообщение или цена" value="${esc(draft)}"><button class="btn" type="submit">➤</button></form>`); },
+    const sell = c.side === 'buyer', p = k => Math.round(c.price * k / 100) * 100;
+    const quick = [['👋 Привет', 'Привет!'], ['📱 Состояние?', 'Что с состоянием?'], sell ? ['💰 Накинешь?', 'Сколько накинешь, торг?'] : ['💸 Скинешь?', 'Скинешь, торг есть?'],
+      ...(sell ? [1.05, 1.15] : [0.9, 0.8]).map(k => [`${k > 1 ? '+' : '−'}${Math.round(Math.abs(k - 1) * 100)}%: ${rub(p(k))}`, `${sell ? 'Отдам за' : 'Дам'} ${p(k)}`]),
+      [`🤝 ${sell ? 'Продаю' : 'Беру'} за ${rub(c.price)}`, sell ? 'Продаю' : 'Беру']];
+    let prev = '';
+    return `<div class="tg"><div class="tgtop"><button data-open="chats" aria-label="Назад">‹</button><i>${esc(c.name[0])}</i><span><b>${esc(c.name)}</b><small>${c.closed ? 'был(а) недавно' : 'в сети'}</small></span></div>
+      <div class="pin">${pic(M(c.model))}<span><b>${M(c.model).name}</b><small>${c.cond}${c.defects?.length ? ' · ⚠️ ' + c.defects.map(k => S.defectNames[k]).join(', ') : ''}</small></span><b>${rub(c.price)}</b></div>
+      <div class="msgs">${c.msgs.map(m => { if (m.system) return `<p class="sys">${esc(m.text)}</p>`; const t = new Date(m.t || c.at).toTimeString().slice(0, 5); return `<p class="${m.me ? 'me' : ''}">${esc(m.text)}<em>${t}${m.me ? ' ✓✓' : ''}</em></p>`; }).join('')}</div>` +
+      (c.closed ? '<div class="tgfoot"><p class="sys">Диалог закончен</p></div>' : `<div class="tgfoot"><div class="quick">${quick.map(([label, text]) => `<button data-say="${esc(text)}">${label}</button>`).join('')}</div><form id="send"><input id="msg" maxlength="200" autocomplete="off" placeholder="Сообщение" value="${esc(draft)}"><button class="btn" type="submit" aria-label="Отправить">➤</button></form></div>`) + '</div>'; },
   home: () => {
     const offers = S.lots.filter(l => l.mine && (l.offer || l.bid)).length;
     const keys = ['market', 'chats', 'wb', 'mine', 'ads', 'sleep', 'biz', 'bank', 'repair', 'buyback', 'auction', 'warehouse', 'staff', 'chain', 'top', 'me', ...(S.role ? ['admin'] : [])];
@@ -296,8 +319,9 @@ function render() {
   $('phone').classList.remove('light');
   $('phone').classList.toggle('wb', app === 'wb');
   $('tabs').innerHTML = [['home','Главная'],['market','Каталог'],['biz','Бизнесы'],['me','Профиль']].map(([k,n]) => `<button class="${k === app ? 'on' : ''}" data-open="${k}"><i>${svg(k)}</i>${n}</button>`).join('');
-  $('screen').innerHTML = (app === 'home' ? '' : `<div class="head"><button data-open="${app === 'chat' ? 'chats' : 'home'}" aria-label="Назад">‹</button><em class="mini" style="background:linear-gradient(145deg,${COLORS[app][0]},${COLORS[app][1]})">${svg(app)}</em><b>${APPS[app][2]}</b></div>`) + screens[app]();
-  if (app === 'chat') $('screen').scrollTop = $('screen').scrollHeight;
+  $('phone').classList.toggle('inchat', app === 'chat');
+  $('screen').innerHTML = (app === 'home' || app === 'chat' ? '' : `<div class="head"><button data-open="${app === 'chat' ? 'chats' : 'home'}" aria-label="Назад">‹</button><em class="mini" style="background:linear-gradient(145deg,${COLORS[app][0]},${COLORS[app][1]})">${svg(app)}</em><b>${APPS[app][2]}</b></div>`) + screens[app]();
+  const msgs = document.querySelector('.tg .msgs'); if (msgs) msgs.scrollTop = msgs.scrollHeight;
   app === 'home' ? tg?.BackButton?.hide() : tg?.BackButton?.show();
 }
 const openChat = k => { cur = k; draft = ''; open('chat'); };
@@ -313,6 +337,7 @@ document.addEventListener('submit', async e => {
 document.addEventListener('input', e => { if (e.target.id === 'msg') draft = e.target.value; });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.closest('#modal') || b.type === 'submit' && b.closest('#send')) return;
+  if (b.dataset.say) return busy || api('chatSend', { key: cur, text: b.dataset.say });
   if (b.dataset.open) return open(b.dataset.open);
   if (b.dataset.sort) { sort = b.dataset.sort; return render(); }
   const a = b.dataset.a, d = JSON.parse(b.dataset.d);

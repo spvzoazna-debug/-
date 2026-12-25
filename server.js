@@ -234,7 +234,7 @@ const actions = {
       u.balance -= res.deal; u.bought.push(c.model); u.inv.push({ id: uid(), model: c.model, cond: offer.cond, defects: [...offer.defects], paid: res.deal });
       xp(u, 12); log(u, `Сторговал ${model(c.model).name}`, -res.deal);
     }
-    c.msgs.push({ me: true, text }, { text: res.reply }); c.msgs.splice(0, c.msgs.length - 40); c.at = Date.now();
+    c.msgs.push({ me: true, text, t: Date.now() }, { text: res.reply, t: Date.now() }); c.msgs.splice(0, c.msgs.length - 40); c.at = Date.now();
     if (res.deal) c.msgs.push({ system: true, text: offer ? 'Сделка! Телефон в «Мои тел.»' : 'Сделка! Деньги на счёте' });
     if (res.deal || res.end) c.closed = true;
     if (l) {
