@@ -178,6 +178,17 @@ p.sys{margin:4px auto;background:#ffffff14;font-size:12px;border-radius:12px;tex
 .tgfoot #send{position:static;background:none;padding:0}
 .tgfoot #send input{border-radius:22px}.tgfoot #send .btn{width:44px;height:44px;border-radius:50%;padding:0}
 .tgfoot p.sys{text-align:center}
+/* анимации переписки */
+.msgs p.new{animation:pop .3s cubic-bezier(.2,.9,.3,1.3) both;transform-origin:left bottom}
+.msgs p.me.new{transform-origin:right bottom}
+.msgs p.sys.new{transform-origin:center}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.7)}to{opacity:1;transform:none}}
+.msgs p.dots{display:flex;gap:4px;padding:14px}
+.dots s{width:7px;height:7px;border-radius:50%;background:#a78bfa;animation:dot 1s infinite}
+.dots s:nth-child(2){animation-delay:.15s}.dots s:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,60%,100%{transform:none;opacity:.4}30%{transform:translateY(-5px);opacity:1}}
+.quick button:active,#send .btn:active{transform:scale(.92)}
+.quick button,#send .btn{transition:transform .12s}
 </style></head><body>
 <div id="phone">
   <div id="status"><span id="time"></span><span id="day"></span><span>5G 🔋</span></div>
@@ -255,7 +266,21 @@ const wbList = () => S.wb.filter(o => (M(o.model).brand + ' ' + M(o.model).name)
   .map(o => card(M(o.model), `Новый · <b>${rub(o.price)}</b><br><small>Доставка: после сна</small>`, btn('В корзину', 'buyWB', { model: o.model, price: o.price }))).join('') || box('Ничего не найдено');
 const hero = () => { const l = S.me.level, from = (l - 1) ** 2 * 100, to = l ** 2 * 100;
   return `<div class="hero"><div class="ava">🕶️</div><div class="who"><b>${esc(S.me.name)}</b>Уровень ${l}<div class="xp"><i style="width:${Math.min(100, (S.me.xp - from) / (to - from) * 100)}%"></i></div>${S.me.xp} / ${to} XP</div><button class="wallet" data-open="bank">${rub(S.me.balance)}<small>День ${S.me.day}</small></button></div>`; };
-let cur = null, draft = '';
+let cur = null, draft = '', typing = false;
+const seen = {}; // время последнего показанного сообщения, чтобы анимировать только новые
+const pause = ms => new Promise(r => setTimeout(r, ms));
+async function say(text) {
+  if (typing || busy) return; typing = true;
+  const bubble = (cls, html) => { const box = document.querySelector('.tg .msgs'); if (!box) return; box.insertAdjacentHTML('beforeend', `<p class="${cls}">${html}</p>`); box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' }); };
+  const key = cur, status = document.querySelector('.tgtop small');
+  draft = ''; $('msg').value = '';
+  bubble('me new', esc(text));
+  await pause(350);
+  if (cur === key && app === 'chat') { bubble('dots new', '<s></s><s></s><s></s>'); if (status) status.textContent = 'печатает…'; }
+  await pause(700 + Math.random() * 900);
+  await api('chatSend', { key, text });
+  typing = false; if (document.querySelector('.tg .dots, .tg p.me.new')) render(); // убрать пузыри, если отправка не прошла
+}
 const screens = {
   chats: () => Object.entries(S.me.chats).sort((a, b) => b[1].at - a[1].at).map(([k, c]) => `<button class="row" data-a="openChat" data-d='${JSON.stringify({ key: k })}'><i>${esc(c.name[0])}</i><span><b>${esc(c.name)} · ${M(c.model).name}</b><small>${esc(c.msgs.at(-1).text)}</small></span></button>`).join('') || box('Чатов пока нет. Нажми «Написать» под объявлением в Авито.'),
   chat: () => { const c = S.me.chats[cur]; if (!c) return box('Чат не найден');
@@ -266,7 +291,7 @@ const screens = {
     let prev = '';
     return `<div class="tg"><div class="tgtop"><button data-open="chats" aria-label="Назад">‹</button><i>${esc(c.name[0])}</i><span><b>${esc(c.name)}</b><small>${c.closed ? 'был(а) недавно' : 'в сети'}</small></span></div>
       <div class="pin">${pic(M(c.model))}<span><b>${M(c.model).name}</b><small>${c.cond}${c.defects?.length ? ' · ⚠️ ' + c.defects.map(k => S.defectNames[k]).join(', ') : ''}</small></span><b>${rub(c.price)}</b></div>
-      <div class="msgs">${c.msgs.map(m => { if (m.system) return `<p class="sys">${esc(m.text)}</p>`; const t = new Date(m.t || c.at).toTimeString().slice(0, 5); return `<p class="${m.me ? 'me' : ''}">${esc(m.text)}<em>${t}${m.me ? ' ✓✓' : ''}</em></p>`; }).join('')}</div>` +
+      <div class="msgs">${(() => { const from = seen[cur] ?? Infinity; seen[cur] = Math.max(0, ...c.msgs.map(m => m.t || 0)); return c.msgs.map(m => { const fresh = !m.me && m.t > from ? ' new' : ''; if (m.system) return `<p class="sys${fresh}">${esc(m.text)}</p>`; const t = new Date(m.t || c.at).toTimeString().slice(0, 5); return `<p class="${m.me ? 'me' : ''}${fresh}">${esc(m.text)}<em>${t}${m.me ? ' ✓✓' : ''}</em></p>`; }).join(''); })()}</div>` +
       (c.closed ? '<div class="tgfoot"><p class="sys">Диалог закончен</p></div>' : `<div class="tgfoot"><div class="quick">${quick.map(([label, text]) => `<button data-say="${esc(text)}">${label}</button>`).join('')}</div><form id="send"><input id="msg" maxlength="200" autocomplete="off" placeholder="Сообщение" value="${esc(draft)}"><button class="btn" type="submit" aria-label="Отправить">➤</button></form></div>`) + '</div>'; },
   home: () => {
     const offers = S.lots.filter(l => l.mine && (l.offer || l.bid)).length;
@@ -330,14 +355,13 @@ tg?.BackButton?.onClick(() => open('home'));
 document.addEventListener('input', e => { if (e.target.id === 'wq') { query = e.target.value; $('wlist').innerHTML = wbList(); }
   if (e.target.id === 'q') { query = e.target.value; $('list').innerHTML = marketList(); } });
 document.addEventListener('submit', async e => {
-  e.preventDefault(); if (e.target.id !== 'send' || busy) return;
-  const text = $('msg').value.trim(); if (!text) return;
-  draft = ''; $('msg').value = ''; await api('chatSend', { key: cur, text });
+  e.preventDefault(); if (e.target.id !== 'send') return;
+  const text = $('msg').value.trim(); if (text) say(text);
 });
 document.addEventListener('input', e => { if (e.target.id === 'msg') draft = e.target.value; });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.closest('#modal') || b.type === 'submit' && b.closest('#send')) return;
-  if (b.dataset.say) return busy || api('chatSend', { key: cur, text: b.dataset.say });
+  if (b.dataset.say) return say(b.dataset.say);
   if (b.dataset.open) return open(b.dataset.open);
   if (b.dataset.sort) { sort = b.dataset.sort; return render(); }
   const a = b.dataset.a, d = JSON.parse(b.dataset.d);

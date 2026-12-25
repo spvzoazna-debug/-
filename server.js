@@ -235,7 +235,7 @@ const actions = {
       xp(u, 12); log(u, `Сторговал ${model(c.model).name}`, -res.deal);
     }
     c.msgs.push({ me: true, text, t: Date.now() }, { text: res.reply, t: Date.now() }); c.msgs.splice(0, c.msgs.length - 40); c.at = Date.now();
-    if (res.deal) c.msgs.push({ system: true, text: offer ? 'Сделка! Телефон в «Мои тел.»' : 'Сделка! Деньги на счёте' });
+    if (res.deal) c.msgs.push({ system: true, t: Date.now(), text: offer ? 'Сделка! Телефон в «Мои тел.»' : 'Сделка! Деньги на счёте' });
     if (res.deal || res.end) c.closed = true;
     if (l) {
       if (res.deal) closeSale(l, res.deal);
