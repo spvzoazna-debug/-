@@ -84,6 +84,10 @@ select,input{width:100%;background:#17171f;color:#fff;border:1px solid #34354a;b
 .light.wb .card{background:#f2f1f0;color:#111}.light.wb .grid .card{background:none}
 .ph{object-fit:contain!important}
 img.ph{background:#fff!important}
+
+/* Новые разделы Phone Tycoon */
+.neon{background:linear-gradient(145deg,#241044,#11101e);border:1px solid #7135bd;box-shadow:0 0 16px #7928ca22}
+.app .tile{border:1px solid #ffffff22}
 </style></head><body>
 <div id="phone">
   <div id="status"><span id="time"></span><span id="day"></span><span>5G 🔋</span></div>
@@ -95,7 +99,7 @@ img.ph{background:#fff!important}
 <script>
 const tg = window.Telegram?.WebApp; tg?.ready(); tg?.expand();
 const initData = tg?.initData || 'dev:' + (new URLSearchParams(location.search).get('user') || 'tester');
-const APPS = { wb: ['🛍️', '#a21caf', 'ВБ'], market: ['🛒', '#00a862', 'Авито'], mine: ['📦', '#f59e0b', 'Мои тел.'], ads: ['📣', '#8b5cf6', 'Объявления'], bank: ['🏦', '#2563eb', 'Банк'], sleep: ['🌙', '#312e81', 'Сон'], biz: ['🏢', '#0d9488', 'Бизнес'], admin: ['🛠️', '#7c2d12', 'Админка'], top: ['🏆', '#dc2626', 'Рейтинг'], me: ['👤', '#4b5563', 'Профиль'] };
+const APPS = { wb: ['🛍️', '#a21caf', 'ВБ'], market: ['🛒', '#00a862', 'Авито'], mine: ['📦', '#f59e0b', 'Мои тел.'], ads: ['📣', '#8b5cf6', 'Объявления'], bank: ['🏦', '#2563eb', 'Т-Банк'], sleep: ['🌙', '#312e81', 'Сон'], biz: ['🏢', '#0d9488', 'Бизнесы'], repair: ['🛠️', '#7c3aed', 'Ремонт'], buyback: ['♻️', '#0891b2', 'Скупка'], staff: ['👥', '#2563eb', 'Сотрудники'], warehouse: ['📦', '#d97706', 'Склад'], auction: ['🔨', '#9333ea', 'Аукцион'], chain: ['🏬', '#be185d', 'Магазины'], admin: ['🛠️', '#7c2d12', 'Админка'], top: ['🏆', '#dc2626', 'Рейтинг'], me: ['👤', '#4b5563', 'Профиль'] };
 const SORTS = { deal: 'Выгодные', cheap: 'Дешёвые', rich: 'Дорогие', fresh: 'Новые', star: 'По рейтингу' };
 let pid = null, pfind = '', S, app = 'home', sort = 'deal', query = '', busy = false;
 const $ = id => document.getElementById(id);
@@ -103,6 +107,8 @@ const rub = n => n.toLocaleString('ru') + ' ₽';
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const M = id => S.catalog.find(m => m.id === id);
 const pic = m => m.photo ? `<img class="ph" loading="lazy" src="img/${m.id}.jpg?v=${m.photo}">` : '<div class="ph">📱</div>';
+const flaws = x => x.defects?.length ? `<br><small class="bad">⚠️ ${x.defects.map(k => S.defectNames[k]).join(', ')}</small>` : '';
+const fixes = i => (i.fixes || []).map(f => btn(`🔧 ${S.defectNames[f.key]}: ${rub(f.cost)}`, 'fixDefect', { item: i.id, key: f.key }, 'alt')).join('');
 const card = (m, info, btns) => `<div class="card">${pic(m)}<div class="grow"><b>${m.name}</b><br><small>${m.brand} · ${m.year}</small><br>${info}<div>${btns}</div></div></div>`;
 const box = html => `<div class="card"><div class="grow">${html}</div></div>`;
 const btn = (label, a, d = {}, cls = '') => `<button class="btn ${cls}" data-a="${a}" data-d='${JSON.stringify(d)}'>${label}</button>`;
@@ -139,7 +145,7 @@ function marketList() {
   const by = { deal: (a, b) => a.price / a.ref - b.price / b.ref, cheap: (a, b) => a.price - b.price, rich: (a, b) => b.price - a.price,
     fresh: (a, b) => (!!b.player - !!a.player) || (!!b.isNew - !!a.isNew) || M(b.model).year - M(a.model).year, star: (a, b) => (b.rating || 0) - (a.rating || 0) };
   return items.sort(by[sort]).map(i => card(M(i.model),
-    `${i.cond} · <b>${rub(i.price)}</b><br>${diff(i.price, i.ref)}<br><small>${esc(i.seller)}${i.rating ? ' ★ ' + i.rating : ''}</small>`,
+    `${i.cond} · <b>${rub(i.price)}</b>${flaws(i)}<br>${diff(i.price, i.ref)}<br><small>${esc(i.seller)}${i.rating ? ' ★ ' + i.rating : ''}</small>`,
     btn('Купить', i.a, i.d))).join('') || box('Ничего не найдено. Поспи, появятся новые.');
 }
 
@@ -151,11 +157,26 @@ const screens = {
     const ico = (k, glyph, color, name) => `<button class="app" data-open="${k}"><div class="tile" style="background:${color}">${glyph}${k === 'ads' && offers ? `<em class="badge">${offers}</em>` : ''}</div>${name ? `<span>${name}</span>` : ''}</button>`;
     return `<div class="desk">
       <button class="balance" data-open="bank"><small>День ${S.me.day} · Мой баланс</small><b>${rub(S.me.balance)}</b><small>Уровень ${S.me.level} · сделок ${S.me.deals}</small></button>
-      <div class="apps">${ico('market', '🛒', 'linear-gradient(145deg,#34d399,#059669)', 'Авито')}${ico('wb', '🛍️', 'linear-gradient(145deg,#e879f9,#7e22ce)', 'ВБ')}${ico('mine', '📱', 'linear-gradient(145deg,#fbbf24,#ea580c)', 'Мои тел.')}${ico('ads', '📣', 'linear-gradient(145deg,#c084fc,#7c3aed)', 'Объявления')}${ico('biz', '🏢', 'linear-gradient(145deg,#2dd4bf,#0f766e)', 'Бизнес')}${ico('top', '🏆', 'linear-gradient(145deg,#fb7185,#be123c)', 'Рейтинг')}${ico('me', '👤', 'linear-gradient(145deg,#94a3b8,#475569)', 'Профиль')}${S.role ? ico('admin', '🛠️', 'linear-gradient(145deg,#f97316,#7c2d12)', 'Админка') : ''}</div>
+      <div class="apps">${ico('market', '🛒', 'linear-gradient(145deg,#34d399,#059669)', 'Авито')}${ico('wb', '🛍️', 'linear-gradient(145deg,#e879f9,#7e22ce)', 'ВБ')}${ico('mine', '📱', 'linear-gradient(145deg,#fbbf24,#ea5800)', 'Мои телефоны')}${ico('ads', '📣', 'linear-gradient(145deg,#c084fc,#7c3aed)', 'Объявления')}${ico('buyback', '♻️', 'linear-gradient(145deg,#22d3ee,#0e7490)', 'Скупка')}${ico('repair', '🛠️', 'linear-gradient(145deg,#a78bfa,#6d28d9)', 'Ремонт')}${ico('biz', '🏢', 'linear-gradient(145deg,#2dd4bf,#0f766e)', 'Бизнесы')}${ico('staff', '👥', 'linear-gradient(145deg,#60a5fa,#1d4ed8)', 'Сотрудники')}${ico('warehouse', '📦', 'linear-gradient(145deg,#fbbf24,#b45309)', 'Склад')}${ico('auction', '🔨', 'linear-gradient(145deg,#c084fc,#7e22ce)', 'Аукцион')}${ico('chain', '🏬', 'linear-gradient(145deg,#f472b6,#9d174d)', 'Магазины')}${ico('top', '🏆', 'linear-gradient(145deg,#fb7185,#be123c)', 'Рейтинг')}${ico('me', '👤', 'linear-gradient(145deg,#94a3b8,#475569)', 'Профиль')}${S.role ? ico('admin', '🛠️', 'linear-gradient(145deg,#f97316,#7c2d12)', 'Админка') : ''}</div>
       <div class="dock2">${ico('bank', '🏦', '#ffffffd9', '')}${ico('sleep', '🌙', '#ffffffd9', '')}</div></div>`;
   },
   wb: () => `<input id="wq" placeholder="Поиск новых телефонов" value="${esc(query)}">` + (S.me.parcels.length ? box(`📦 В пути: ${S.me.parcels.map(x => M(x.model).name).join(', ')}<br><small>Придёт после сна</small>`) : '') + `<div id="wlist" class="grid">${wbList()}</div>`,
   biz: () => Object.entries(S.business).map(([k, b]) => { const l = S.me.biz[k] || 0; return box(`<b>${b.name}</b>${l ? ` · уровень ${l}` : ''}<br><small>Доход за день: ${rub(b.income * (l || 1))}</small><br>${l < 5 ? btn(`${l ? 'Улучшить' : 'Купить'} за ${rub(b.price * (l + 1))}`, 'buyBiz', { key: k }) : 'Максимум'}`); }).join('') + box('<small>Деньги с бизнесов приходят, когда ложишься спать.</small>'),
+  repair: () => box(`<b>🛠️ Сервисный центр</b><br><small>Улучши состояние телефона перед продажей. Каждый ремонт повышает состояние на одну ступень.</small>`) +
+    (S.me.inv.map(i => { const m=M(i.model); return card(m, `${i.cond} · покупка ${rub(i.paid)}${flaws(i)}<br><small>Рыночная цена: ${rub(i.value)}</small>`, fixes(i) + btn('Улучшить состояние', 'repairItem', { item:i.id })); }).join('') || box('Нет телефонов для ремонта. Купи устройство или воспользуйся скупкой.')),
+  buyback: () => box(`<b>♻️ Скупка у жителей</b><br><small>Покупай подержанные телефоны по специальным предложениям. Предложения обновляются после сна.</small>`) +
+    (S.buyback.map(o => card(M(o.model), `${o.cond} · <b>${rub(o.price)}</b>${flaws(o)}<br>${diff(o.price,o.ref)}`, btn('Выкупить', 'buybackItem', { offer:o.id }))).join('') || box('Сегодня предложений нет. Загляни завтра.')),
+  staff: () => box(`<b>👥 Команда магазина</b><br><small>Сотрудники увеличивают доход бизнесов. Менеджеры дают больший бонус. Зарплата списывается каждый игровой день.</small><br><b>Команда: ${S.me.staffCount} · Бонус дохода: +${S.me.staffCount*5}%</b>`) +
+    box(`<b>Продавец</b><br>Цена найма: ${rub(S.staffPrices.seller)} · зарплата ${rub(S.staffPrices.wage)}/день<br>${btn('Нанять продавца', 'hireStaff', { role:'seller' })}`) +
+    box(`<b>Менеджер</b><br>Цена найма: ${rub(S.staffPrices.manager)} · зарплата ${rub(S.staffPrices.managerWage)}/день<br>${btn('Нанять менеджера', 'hireStaff', { role:'manager' })}`) +
+    (S.me.staff || []).map((x,i)=>box(`<b>${x.role==='manager'?'Менеджер':'Продавец'} №${i+1}</b><br><small>Зарплата: ${rub(x.wage)}/день</small>${btn('Уволить', 'fireStaff', { id:x.id }, 'alt')}`)).join(''),
+  warehouse: () => box(`<b>📦 Вместимость склада</b><br>Занято: ${S.me.inv.length + S.me.parcels.length} / ${S.me.warehouseCap}<br><small>Расширение увеличивает место для телефонов и посылок.</small>`) +
+    box(`<b>Следующее расширение</b><br>Новая вместимость: ${S.me.warehouseCap+10}<br>Цена: ${rub(S.me.warehouseCost)}<br>${btn('Расширить склад', 'expandWarehouse')}`),
+  auction: () => box(`<b>🔨 Аукцион техники</b><br><small>Редкие предложения с ограниченным сроком. Выкуп лота сразу завершает торги.</small>`) +
+    (S.auctions.map(o=>card(M(o.model), `${o.cond} · <b>${rub(o.price)}</b><br><small>Рыночная оценка: ${rub(o.ref)}</small>`, btn('Выкупить лот', 'buyAuction', { id:o.id }))).join('') || box('Лотов пока нет. Приходи после обновления дня.')),
+  chain: () => box(`<b>🏬 Сеть собственных магазинов</b><br><small>Каждый филиал приносит ежедневный доход. Открывай новые точки и развивай сеть.</small><br>Филиалов: ${S.me.stores.length} · Доход сети: ${rub(S.me.stores.length*18000)}/день`) +
+    box(`<b>Новый магазин техники</b><br>Стоимость открытия: ${rub(S.storePrice)}<br>Доход: ${rub(18000)}/день<br>${btn('Открыть филиал', 'buyStore')}`) +
+    (S.me.stores.map((x,i)=>box(`<b>Филиал №${i+1}</b><br><small>${esc(x.name)} · ${rub(18000)} в день</small>`)).join('')),
   admin: () => {
     const r = S.role, st = S.staff;
     let html = box(`Твоя роль: <b>${S.roles[r] || 'нет'}</b>${r === 'owner' || r === 'tester' ? '<br>' + btn('+100 000 ₽ себе (тест)', 'testMoney') : ''}`);
@@ -166,9 +187,9 @@ const screens = {
   },
   market: () => `<input id="q" placeholder="Поиск: iPhone, Samsung…" value="${esc(query)}"><div class="chips">${Object.entries(SORTS).map(([k, n]) => `<button class="${k === sort ? 'on' : ''}" data-sort="${k}">${n}</button>`).join('')}</div>` +
     S.me.canRate.map(r => box(`Оцени продавца <b>${esc(r.name)}</b><br>${[1, 2, 3, 4, 5].map(n => btn(n + '★', 'rate', { code: r.code, stars: n }, 'alt')).join('')}`)).join('') + `<div id="list" class="grid">${marketList()}</div>`,
-  mine: () => S.me.inv.map(i => card(M(i.model), `${i.cond}<br><small>Купил за ${rub(i.paid)} · рынок ${rub(i.value)}</small>`, btn('Продать', 'sell', { item: i.id, value: i.value }))).join('') || box('Пусто. Загляни в Авито.'),
+  mine: () => S.me.inv.map(i => card(M(i.model), `${i.cond}${flaws(i)}<br><small>Купил за ${rub(i.paid)} · рынок ${rub(i.value)}</small>`, btn('Продать', 'sell', { item: i.id, value: i.value }) + fixes(i))).join('') || box('Пусто. Загляни в Авито.'),
   ads: () => S.lots.filter(l => l.mine).map(l => card(M(l.model),
-    `${l.cond} · <b>${rub(l.price)}</b><br>${diff(l.price, l.ref)}` + (l.offer ? `<br>💬 ${l.offer.type} покупатель: <b>${rub(l.offer.price)}</b>` : '<br><small>Ждём покупателя</small>'),
+    `${l.cond} · <b>${rub(l.price)}</b>${flaws(l)}<br>${diff(l.price, l.ref)}` + (l.offer ? `<br>💬 ${l.offer.type} покупатель: <b>${rub(l.offer.price)}</b>` : '<br><small>Ждём покупателя</small>'),
     (l.offer ? btn('Принять', 'answer', { lot: l.id, choice: 'accept' }) + btn('Торг', 'counter', { lot: l.id }, 'alt') + btn('Отказать', 'answer', { lot: l.id, choice: 'no' }, 'alt') : btn('Обновить', 'state', {}, 'alt')) + btn('Снять', 'cancel', { lot: l.id }, 'alt'))).join('') || box('Объявлений нет. Выставь телефон из «Мои тел.».'),
   bank: () => box(`<small>Мой счёт</small><h1>${rub(S.me.balance)}</h1>Мой код для переводов: <b>${S.me.code}</b>`) +
     box(`<b>Перевод</b><br><input id="tto" placeholder="Код получателя"><input id="tsum" inputmode="numeric" placeholder="Сумма, ₽">${btn('Перевести', 'transfer')}${S.me.deals < 3 && !S.role ? '<br><small>Откроется после 3 продаж</small>' : ''}`) +

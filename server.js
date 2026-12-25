@@ -13,6 +13,11 @@ const BUSINESS = {
   shop: { name: 'Магазин смартфонов', price: 300000, income: 13000 },
   stock: { name: 'Оптовый склад', price: 700000, income: 32000 },
   premium: { name: 'Премиальный салон', price: 2000000, income: 100000 },
+  carwash: { name: 'Автомойка', price: 180000, income: 7000 },
+  coffee: { name: 'Кофейня', price: 250000, income: 9500 },
+  pickup: { name: 'Пункт выдачи заказов', price: 350000, income: 14000 },
+  computer: { name: 'Компьютерный магазин', price: 550000, income: 24000 },
+  autosalon: { name: 'Автосалон', price: 1200000, income: 58000 },
 };
 const roleOf = u => OWNER && u.id === OWNER ? 'owner' : u.role || null;
 const need = (u, ...roles) => { if (!roles.includes(roleOf(u))) fail('Нет доступа'); };
@@ -35,14 +40,51 @@ function shopOffers(u) {
   return catalog.filter(m => !u.bought.includes(m.id)).map(m => {
     const d = h('shop' + m.id), cond = names[d[0] % names.length];
     const k = 0.82 + d[1] / 255 * 0.36; // продавцы просят по-разному: бывают выгодные
-    const ref = market(m, cond, u.day), price = Math.round(ref * k / 100) * 100;
-    return { model: m.id, cond, price, ref, isNew: d[2] < 50 };
+    const defects = breakage(`${m.id}:${u.day}`, cond);
+    const ref = worth({ model: m.id, cond, defects }, u.day), price = Math.round(ref * k / 100) * 100;
+    return { model: m.id, cond, defects, price, ref, isNew: d[2] < 50 };
   });
 }
 
+// Поломки: drop снижает цену, fix стоимость ремонта (доли от базовой цены модели)
+const DEFECTS = {
+  screen: { name: 'Разбит экран', drop: .35, fix: .18 },
+  speaker: { name: 'Не работают динамики', drop: .12, fix: .05 },
+  battery: { name: 'Плохой аккумулятор', drop: .1, fix: .05 },
+  camera: { name: 'Не работает камера', drop: .18, fix: .09 },
+  dead: { name: 'Не включается', drop: .55, fix: .3 },
+};
+const worth = (item, day) => Math.round(market(model(item.model), item.cond, day) * (item.defects || []).reduce((s, k) => s * (1 - DEFECTS[k].drop), 1) / 100) * 100;
+const fixCost = (m, key) => Math.max(300, Math.round(m.price * DEFECTS[key].fix / 100) * 100);
+// Поломки б/у телефона: одинаковы в пределах игрового дня
+function breakage(seed, cond) {
+  if (cond === 'Новый') return [];
+  const d = crypto.createHash('md5').update('def:' + seed).digest(), keys = Object.keys(DEFECTS);
+  if (d[0] > 115) return [];
+  const list = [keys[d[1] % keys.length]];
+  if (d[2] < 50 && list[0] !== 'dead') { const k = keys[d[3] % 4]; if (k !== list[0]) list.push(k); }
+  return list;
+}
+
+// Предложения скупки и аукциона обновляются по игровому дню
+function specialOffers(u, kind) {
+  const count = kind === 'buyback' ? 6 : 4;
+  return catalog.slice().sort((a,b) => {
+    const ha = crypto.createHash('md5').update(`${kind}:${u.id}:${u.day}:${a.id}`).digest().readUInt32BE(0);
+    const hb = crypto.createHash('md5').update(`${kind}:${u.id}:${u.day}:${b.id}`).digest().readUInt32BE(0);
+    return ha-hb;
+  }).slice(0,count).map((m,i) => {
+    const cond = kind === 'buyback' ? ['Хорошее','Отличное','Как новый'][i%3] : ['Отличное','Как новый','Новый'][i%3];
+    const defects = kind === 'buyback' ? breakage(`${u.id}:${u.day}:${m.id}`, cond) : [];
+    const ref = worth({ model: m.id, cond, defects }, u.day);
+    const factor = kind === 'buyback' ? 0.62 + i*0.025 : 0.88 + i*0.035;
+    return { id:`${kind}-${u.day}-${i}`, model:m.id, cond, defects, ref, price:Math.round(ref*factor/100)*100 };
+  });
+}
 // Заполняет поля у старых и новых игроков
 const prepare = u => {
   u.parcels ??= []; u.biz ??= {}; u.slept ??= 0; u.day ??= 1; u.bought ??= []; u.ratings ??= {}; u.canRate ??= [];
+  u.staff ??= []; u.warehouseCap ??= 10; u.stores ??= [];
   u.code ??= crypto.randomBytes(4).toString('hex');
   return u;
 };
@@ -69,7 +111,7 @@ const xp = (u, n) => { u.xp += n; u.level = 1 + Math.floor(Math.sqrt(u.xp / 100)
 function visit(lot, boost = 1) {
   if (lot.offer) return;
   const seller = prepare(db.users[lot.seller]);
-  const ref = market(model(lot.item.model), lot.item.cond, seller.day), ratio = lot.price / ref;
+  const ref = worth(lot.item, seller.day), ratio = lot.price / ref;
   const chance = ratio < .85 ? .7 : ratio <= 1.05 ? .3 : ratio <= 1.25 ? .08 : .01;
   if (Math.random() > 1 - (1 - chance) ** boost) return;
   const [type, lo, hi] = [['Торопливый', .93, 1.02], ['Экономный', .75, .9], ['Богатый', 1, 1.15], ['Коллекционер', .95, 1.2], ['Обычный', .85, 1.03]][Math.floor(Math.random() * 5)];
@@ -93,8 +135,9 @@ function closeSale(lot, price) {
 const actions = {
   buyShop(u, { model: id }) {
     const o = shopOffers(u).find(x => x.model === id) || fail('Нет такого товара');
+    if (u.inv.length + u.parcels.length >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
     if (u.balance < o.price) fail('Не хватает денег');
-    u.balance -= o.price; u.bought.push(id); u.inv.push({ id: uid(), model: id, cond: o.cond, paid: o.price });
+    u.balance -= o.price; u.bought.push(id); u.inv.push({ id: uid(), model: id, cond: o.cond, defects: [...o.defects], paid: o.price });
     xp(u, 10); log(u, `Купил ${model(id).name}`, -o.price);
   },
   list(u, { item, price }) {
@@ -123,6 +166,7 @@ const actions = {
     const l = db.lots.find(x => x.id === lot) || fail('Уже продано');
     if (l.seller === u.id) fail('Это твоё объявление');
     if (l.price !== Number(price)) fail('Цена изменилась');
+    if (u.inv.length + u.parcels.length >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
     if (u.balance < l.price) fail('Не хватает денег');
     u.balance -= l.price; u.inv.push({ ...l.item, paid: l.price });
     log(u, `Купил у игрока ${model(l.item.model).name}`, -l.price);
@@ -135,7 +179,7 @@ const actions = {
     const real = wbPrice(m, u.day);
     if (real !== Number(price)) fail('Цена изменилась');
     if (u.balance < real) fail('Не хватает денег');
-    if (u.parcels.length >= 10) fail('Сначала получи прошлые посылки: ложись спать');
+    if (u.inv.length + u.parcels.length >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
     u.balance -= real; u.parcels.push({ id: uid(), model: id, cond: 'Новый', paid: real });
     xp(u, 10); log(u, `Заказ на ВБ: ${m.name}`, -real);
     return 'Заказ оформлен. Придёт после сна.';
@@ -146,6 +190,64 @@ const actions = {
     if (lvl >= 5) fail('Уже максимальный уровень');
     if (u.balance < cost) fail('Не хватает денег');
     u.balance -= cost; u.biz[key] = lvl + 1; xp(u, 50); log(u, `${lvl ? 'Улучшил' : 'Купил'}: ${b.name}`, -cost);
+  },
+  fixDefect(u, { item, key }) {
+    const i = u.inv.find(x => x.id === item) || fail('Телефон не найден');
+    if (!i.defects?.includes(key)) fail('Эта поломка уже исправлена');
+    const cost = fixCost(model(i.model), key);
+    if (u.balance < cost) fail('Не хватает денег на ремонт');
+    u.balance -= cost; i.defects = i.defects.filter(k => k !== key); xp(u, 8);
+    log(u, `Ремонт ${model(i.model).name}: ${DEFECTS[key].name}`, -cost);
+    return 'Починил';
+  },
+  repairItem(u, { item }) {
+    const i = u.inv.find(x => x.id === item) || fail('Телефон не найден');
+    const order = ['Плохое','Удовлетворительное','Хорошее','Отличное','Как новый','Новый'];
+    const at = order.indexOf(i.cond);
+    if (at < 0 || at >= order.length-1) fail('Этот телефон уже в идеальном состоянии');
+    const cost = Math.max(500, Math.round(model(i.model).price * 0.06 / 100) * 100);
+    if (u.balance < cost) fail('Не хватает денег на ремонт');
+    u.balance -= cost; i.cond = order[at+1]; log(u, `Ремонт ${model(i.model).name}: ${i.cond}`, -cost); xp(u, 8);
+    return `Ремонт завершён. Новое состояние: ${i.cond}`;
+  },
+  buybackItem(u, { offer }) {
+    const o = specialOffers(u,'buyback').find(x=>x.id===offer) || fail('Предложение уже закончилось');
+    if (u.inv.length + u.parcels.length >= u.warehouseCap) fail('Склад заполнен. Расширь его.');
+    if (u.balance < o.price) fail('Не хватает денег');
+    u.balance -= o.price; u.inv.push({ id:uid(), model:o.model, cond:o.cond, defects:[...o.defects], paid:o.price });
+    log(u, `Скупка: ${model(o.model).name}`, -o.price); xp(u, 12);
+  },
+  hireStaff(u, { role }) {
+    if (!['seller','manager'].includes(role)) fail('Неизвестная должность');
+    const cost = role==='manager' ? 90000 : 25000, wage = role==='manager' ? 1800 : 500;
+    if (u.balance < cost) fail('Не хватает денег на найм');
+    if (u.staff.length >= 20) fail('В команде максимум 20 сотрудников');
+    u.balance -= cost; u.staff.push({id:uid(),role,wage}); log(u, `Нанят ${role==='manager'?'менеджер':'продавец'}`, -cost);
+    return 'Сотрудник принят в команду';
+  },
+  fireStaff(u, { id }) {
+    const i=u.staff.findIndex(x=>x.id===id); if(i<0) fail('Сотрудник не найден');
+    const x=u.staff.splice(i,1)[0]; log(u, `Уволен ${x.role==='manager'?'менеджер':'продавец'}`, 0);
+  },
+  expandWarehouse(u) {
+    const cost = 50000 + Math.floor((u.warehouseCap-10)/10)*35000;
+    if(u.balance<cost) fail('Не хватает денег на расширение');
+    u.balance-=cost; u.warehouseCap+=10; log(u,`Склад расширен до ${u.warehouseCap} мест`,-cost); xp(u,20);
+  },
+  buyAuction(u, { id }) {
+    const o=specialOffers(u,'auction').find(x=>x.id===id) || fail('Аукционный лот завершён');
+    if(u.inv.length+u.parcels.length>=u.warehouseCap) fail('Склад заполнен. Расширь его.');
+    if(u.balance<o.price) fail('Не хватает денег');
+    u.balance-=o.price; u.inv.push({id:uid(),model:o.model,cond:o.cond,paid:o.price});
+    log(u,`Аукцион: ${model(o.model).name}`,-o.price); xp(u,18);
+    return 'Лот выигран и добавлен на склад';
+  },
+  buyStore(u) {
+    const cost=250000 + u.stores.length*175000;
+    if(u.balance<cost) fail('Не хватает денег на открытие филиала');
+    if(u.stores.length>=20) fail('Максимум 20 филиалов');
+    u.balance-=cost; u.stores.push({id:uid(),name:`Магазин техники №${u.stores.length+1}`});
+    log(u,'Открыт новый филиал',-cost); xp(u,60);
   },
   setRole(u, { id, role }) {
     need(u, 'owner');
@@ -177,7 +279,10 @@ const actions = {
     const food = Math.min(u.balance, 300);
     u.day++; u.bought = []; u.balance -= food; log(u, `День ${u.day}: еда и жильё`, -food);
     let came = 0;
-    const income = Object.entries(u.biz).reduce((s, [k, l]) => s + BUSINESS[k].income * l, 0);
+    const wages = u.staff.reduce((s,x)=>s+x.wage,0);
+    const payroll = Math.min(u.balance,wages); if(payroll){u.balance-=payroll;log(u,'Зарплата сотрудникам',-payroll);}
+    const baseIncome = Object.entries(u.biz).reduce((s, [k, l]) => s + BUSINESS[k].income * l, 0);
+    const income = Math.round(baseIncome * (1 + u.staff.length*0.05)) + u.stores.length*18000;
     if (income) { u.balance += income; u.profit += income; log(u, 'Доход с бизнесов', income); }
     for (const lot of db.lots.filter(l => l.seller === u.id)) {
       const had = lot.offer; lot.offer = null; visit(lot, 3); lot.checked = Date.now();
@@ -210,14 +315,16 @@ function state(u) {
   const role = roleOf(u);
   return {
     role, roles: ROLES, business: BUSINESS,
+    defectNames: Object.fromEntries(Object.entries(DEFECTS).map(([k, d]) => [k, d.name])), warehouseCost: 50000 + Math.floor((u.warehouseCap - 10) / 10) * 35000,
+    staffPrices: { seller:25000, wage:500, manager:90000, managerWage:1800 },
     staff: role && role !== 'tester' ? {
       players: Object.values(db.users).map(p => ({ id: p.id, name: p.name, balance: p.balance, role: roleOf(p) })),
       log: role === 'junior' ? [] : (db.adminLog || []).slice(0, 30),
     } : null,
-    me: { ...u, inv: u.inv.map(i => ({ ...i, value: market(model(i.model), i.cond, u.day) })) },
-    shop: shopOffers(u), wb: catalog.map(m => ({ model: m.id, price: wbPrice(m, u.day) })), myRating: rating(u),
+    me: { ...u, warehouseCost: 50000 + Math.floor((u.warehouseCap - 10) / 10) * 35000, staffCount:u.staff.length, inv: u.inv.map(i => ({ ...i, value: worth(i, u.day), fixes: (i.defects || []).map(k => ({ key: k, cost: fixCost(model(i.model), k) })) })) },
+    buyback:specialOffers(u,'buyback'), auctions:specialOffers(u,'auction'), storePrice:250000+u.stores.length*175000, shop: shopOffers(u), wb: catalog.map(m => ({ model: m.id, price: wbPrice(m, u.day) })), myRating: rating(u),
     lots: db.lots.map(l => ({ id: l.id, price: l.price, model: l.item.model, cond: l.item.cond,
-      mine: l.seller === u.id, seller: db.users[l.seller].name, rating: rating(db.users[l.seller]), ref: market(model(l.item.model), l.item.cond, u.day), offer: l.seller === u.id && l.offer ? { type: l.offer.type, price: l.offer.price } : null })),
+      mine: l.seller === u.id, seller: db.users[l.seller].name, rating: rating(db.users[l.seller]), ref: worth(l.item, u.day), defects: l.item.defects || [], offer: l.seller === u.id && l.offer ? { type: l.offer.type, price: l.offer.price } : null })),
     top: Object.values(db.users).sort((a, b) => b.profit - a.profit).slice(0, 20).map(x => ({ name: x.name, profit: x.profit })),
     catalog: catalog.map(m => ({ ...m, photo: fs.statSync(path.join(IMG, m.id + '.jpg'), { throwIfNoEntry: false })?.mtimeMs | 0 })),
   };
