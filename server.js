@@ -154,3 +154,30 @@ http.createServer((req, res) => {
     }
   });
 }).listen(PORT, () => console.log('PHONE TYCOON на порту ' + PORT));
+
+// Бот: отвечает на сообщения кнопкой запуска мини-аппа. Нужна переменная WEBAPP_URL (https-адрес игры)
+const APP_URL = process.env.WEBAPP_URL || '';
+const tgApi = (method, body) => fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  signal: AbortSignal.timeout(40000),
+}).then(r => r.json()).then(j => { if (!j.ok) throw new Error(method + ': ' + j.description); return j.result; });
+
+async function bot() {
+  if (!TOKEN) return console.log('Бот выключен: нет BOT_TOKEN');
+  if (!APP_URL.startsWith('https://')) console.log('Задай WEBAPP_URL, чтобы у бота появилась кнопка «Играть»');
+  else await tgApi('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Играть', web_app: { url: APP_URL } } }).catch(e => console.error(e.message));
+  let offset = 0;
+  for (;;) {
+    try {
+      for (const up of await tgApi('getUpdates', { offset, timeout: 30, allowed_updates: ['message'] })) {
+        offset = up.update_id + 1;
+        const chat = up.message?.chat;
+        if (chat?.type !== 'private') continue;
+        await tgApi('sendMessage', APP_URL.startsWith('https://')
+          ? { chat_id: chat.id, text: 'PHONE TYCOON 📱 Покупай, продавай, богатей.', reply_markup: { inline_keyboard: [[{ text: '🎮 Играть', web_app: { url: APP_URL } }]] } }
+          : { chat_id: chat.id, text: 'Игра настраивается, загляни чуть позже.' }).catch(e => console.error(e.message));
+      }
+    } catch (e) { console.error(e.message); await new Promise(r => setTimeout(r, 5000)); }
+  }
+}
+bot();
