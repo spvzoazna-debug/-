@@ -272,9 +272,6 @@ const actions = {
     return 'Фото сохранено';
   },
   sleep(u) {
-    const wait = Math.ceil((u.slept + 60000 - Date.now()) / 1000);
-    if (wait > 0) fail(`Ты только проснулся. Подожди ${wait} сек.`);
-    u.slept = Date.now();
     const got = u.parcels.length; u.inv.push(...u.parcels.splice(0));
     const food = Math.min(u.balance, 300);
     u.day++; u.bought = []; u.balance -= food; log(u, `День ${u.day}: еда и жильё`, -food);
