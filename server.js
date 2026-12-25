@@ -166,6 +166,8 @@ async function bot() {
   if (!TOKEN) return console.log('Бот выключен: нет BOT_TOKEN');
   if (!APP_URL.startsWith('https://')) console.log('Задай WEBAPP_URL, чтобы у бота появилась кнопка «Играть»');
   else await tgApi('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Играть', web_app: { url: APP_URL } } }).catch(e => console.error(e.message));
+  const hook = await tgApi('getWebhookInfo', {}).catch(() => null);
+  if (hook?.url) { console.log('Отключаю старый webhook на ' + new URL(hook.url).host); await tgApi('deleteWebhook', {}).catch(e => console.error(e.message)); }
   let offset = 0;
   for (;;) {
     try {
