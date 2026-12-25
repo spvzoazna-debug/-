@@ -29,6 +29,21 @@ input{width:100%;background:#17171f;color:#fff;border:1px solid #34354a;border-r
 .chips button.on{background:#fff;color:#000}
 #modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:24px}
 #modal div{background:#20202c;border-radius:18px;padding:18px;width:100%;max-width:340px}
+#phone,#phone.onhome{background:#000}
+#homebar{background:#000}
+.home{position:relative;min-height:100%;display:flex;flex-direction:column;justify-content:space-evenly;gap:12px;isolation:isolate}
+.moon{position:absolute;z-index:-1;width:120%;aspect-ratio:1;left:-70%;top:22%;border-radius:50%;filter:blur(5px);opacity:.75;
+ background:radial-gradient(circle at 62% 35%,#bbb,#777 25%,transparent 27%),radial-gradient(circle at 45% 65%,#555 0 12%,transparent 30%),radial-gradient(circle,#999,#555 70%)}
+.row{display:flex;gap:4%;align-items:stretch}
+.widget{width:70%;min-width:0;object-fit:cover;border-radius:28px;aspect-ratio:672/686;align-self:center}
+.col{flex:1;display:flex;flex-direction:column;justify-content:space-around;align-items:center;gap:6px}
+.glass{width:60px;height:60px;border-radius:50%;margin:auto;display:flex;align-items:center;justify-content:center;font-size:29px;position:relative;background:#77777799;border:1px solid #ffffff44}
+.glass{line-height:1}.app span{display:block;margin-top:3px;font-size:11px;color:#ccc}
+.glass{text-shadow:0 0 0 #222;color:transparent}
+.pill{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;color:#bbb}
+.pill button{background:#6669;color:#fff;border:1px solid #fff3;border-radius:22px;padding:10px 34px;font:600 15px system-ui}
+.dock{display:flex;justify-content:space-around;padding:12px 6px;border-radius:38px;background:#88888866}
+.badge{color:#fff;text-shadow:none}
 </style></head><body>
 <div id="phone">
   <div id="status"><span id="time"></span><span id="day"></span><span>5G 🔋</span></div>
@@ -90,8 +105,13 @@ function marketList() {
 const screens = {
   home: () => {
     const offers = S.lots.filter(l => l.mine && l.offer).length;
-    return `<div class="clock"><b>${new Date().toTimeString().slice(0, 5)}</b>День ${S.me.day} · ${rub(S.me.balance)}</div><div class="apps">` +
-      Object.entries(APPS).map(([k, [i, c, n]]) => `<button class="app" data-open="${k}"><div class="icon" style="background:${c}">${i}${k === 'ads' && offers ? `<em class="badge">${offers}</em>` : ''}</div>${n}</button>`).join('') + '</div>';
+    const ico = (k, glyph, name, extra = '') => `<button class="app" data-open="${k}" ${extra}><div class="glass">${glyph}${k === 'ads' && offers ? `<em class="badge">${offers}</em>` : ''}</div>${name ? `<span>${name}</span>` : ''}</button>`;
+    const quick = (s, glyph, name) => ico('market', glyph, name, `data-quick="${s}"`);
+    return `<div class="home"><div class="moon"></div>
+      <div class="row"><img class="widget" src="img/widget1.jpg" alt=""><div class="col">${ico('ads', '📣', 'Объявления')}${ico('top', '🏆', 'Рейтинг')}${ico('me', '👤', 'Профиль')}</div></div>
+      <div class="row"><div class="col">${quick('deal', '🔥', 'Выгодные')}${quick('cheap', '🏷️', 'Дешёвые')}${quick('fresh', '✨', 'Новые')}</div><img class="widget" src="img/widget2.jpg" alt=""></div>
+      <div class="pill"><button data-open="market">поиск</button><span>День ${S.me.day} · ${rub(S.me.balance)}</span></div>
+      <div class="dock">${ico('market', '🛒', '')}${ico('mine', '📱', '')}${ico('bank', '🏦', '')}${ico('sleep', '🌙', '')}</div></div>`;
   },
   market: () => `<input id="q" placeholder="Поиск: iPhone, Samsung…" value="${esc(query)}"><div class="chips">${Object.entries(SORTS).map(([k, n]) => `<button class="${k === sort ? 'on' : ''}" data-sort="${k}">${n}</button>`).join('')}</div>` +
     S.me.canRate.map(r => box(`Оцени продавца <b>${esc(r.name)}</b><br>${[1, 2, 3, 4, 5].map(n => btn(n + '★', 'rate', { code: r.code, stars: n }, 'alt')).join('')}`)).join('') + `<div id="list">${marketList()}</div>`,
@@ -108,6 +128,7 @@ const screens = {
 
 function render() {
   $('time').textContent = new Date().toTimeString().slice(0, 5); $('day').textContent = app === 'home' ? '' : rub(S.me.balance);
+  $('phone').classList.toggle('onhome', app === 'home');
   $('screen').innerHTML = (app === 'home' ? '' : `<h1>${APPS[app][2]}</h1>`) + screens[app]();
   app === 'home' ? tg?.BackButton?.hide() : tg?.BackButton?.show();
 }
@@ -116,6 +137,7 @@ tg?.BackButton?.onClick(() => open('home'));
 document.addEventListener('input', e => { if (e.target.id === 'q') { query = e.target.value; $('list').innerHTML = marketList(); } });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.closest('#modal')) return;
+  if (b.dataset.quick) sort = b.dataset.quick;
   if (b.dataset.open) return open(b.dataset.open);
   if (b.dataset.sort) { sort = b.dataset.sort; return render(); }
   const a = b.dataset.a, d = JSON.parse(b.dataset.d);
