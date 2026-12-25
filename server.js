@@ -42,7 +42,7 @@ function shopOffers(u) {
 
 // Заполняет поля у старых и новых игроков
 const prepare = u => {
-  u.biz ??= {}; u.slept ??= 0; u.day ??= 1; u.bought ??= []; u.ratings ??= {}; u.canRate ??= [];
+  u.parcels ??= []; u.biz ??= {}; u.slept ??= 0; u.day ??= 1; u.bought ??= []; u.ratings ??= {}; u.canRate ??= [];
   u.code ??= crypto.randomBytes(4).toString('hex');
   return u;
 };
@@ -130,6 +130,16 @@ const actions = {
     if (!u.canRate.some(x => x.code === seller.code)) u.canRate.push({ code: seller.code, name: seller.name });
     xp(u, 10); closeSale(l, l.price);
   },
+  buyWB(u, { model: id, price }) {
+    const m = model(id) || fail('Нет такого товара');
+    const real = wbPrice(m, u.day);
+    if (real !== Number(price)) fail('Цена изменилась');
+    if (u.balance < real) fail('Не хватает денег');
+    if (u.parcels.length >= 10) fail('Сначала получи прошлые посылки: ложись спать');
+    u.balance -= real; u.parcels.push({ id: uid(), model: id, cond: 'Новый', paid: real });
+    xp(u, 10); log(u, `Заказ на ВБ: ${m.name}`, -real);
+    return 'Заказ оформлен. Придёт после сна.';
+  },
   buyBiz(u, { key }) {
     const b = Object.hasOwn(BUSINESS, key) ? BUSINESS[key] : fail('Нет такого бизнеса');
     const lvl = u.biz[key] || 0, cost = b.price * (lvl + 1);
@@ -163,6 +173,7 @@ const actions = {
     const wait = Math.ceil((u.slept + 60000 - Date.now()) / 1000);
     if (wait > 0) fail(`Ты только проснулся. Подожди ${wait} сек.`);
     u.slept = Date.now();
+    const got = u.parcels.length; u.inv.push(...u.parcels.splice(0));
     const food = Math.min(u.balance, 300);
     u.day++; u.bought = []; u.balance -= food; log(u, `День ${u.day}: еда и жильё`, -food);
     let came = 0;
@@ -172,7 +183,7 @@ const actions = {
       const had = lot.offer; lot.offer = null; visit(lot, 3); lot.checked = Date.now();
       if (lot.offer) came++; else lot.offer = had;
     }
-    return `Наступил день ${u.day}. Новых предложений: ${came}` + (income ? `. Бизнес принёс ${income} ₽` : '');
+    return `Наступил день ${u.day}. Новых предложений: ${came}` + (got ? `. Посылок получено: ${got}` : '') + (income ? `. Бизнес принёс ${income} ₽` : '');
   },
   transfer(u, { to, sum }) {
     sum = Number(sum);
@@ -194,6 +205,7 @@ const actions = {
   },
 };
 
+const wbPrice = (m, day) => Math.round(market(m, 'Новый', day) * 1.12 / 100) * 100;
 function state(u) {
   const role = roleOf(u);
   return {
@@ -203,7 +215,7 @@ function state(u) {
       log: role === 'junior' ? [] : (db.adminLog || []).slice(0, 30),
     } : null,
     me: { ...u, inv: u.inv.map(i => ({ ...i, value: market(model(i.model), i.cond, u.day) })) },
-    shop: shopOffers(u), myRating: rating(u),
+    shop: shopOffers(u), wb: catalog.map(m => ({ model: m.id, price: wbPrice(m, u.day) })), myRating: rating(u),
     lots: db.lots.map(l => ({ id: l.id, price: l.price, model: l.item.model, cond: l.item.cond,
       mine: l.seller === u.id, seller: db.users[l.seller].name, rating: rating(db.users[l.seller]), ref: market(model(l.item.model), l.item.cond, u.day), offer: l.seller === u.id && l.offer ? { type: l.offer.type, price: l.offer.price } : null })),
     top: Object.values(db.users).sort((a, b) => b.profit - a.profit).slice(0, 20).map(x => ({ name: x.name, profit: x.profit })),

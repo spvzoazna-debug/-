@@ -80,6 +80,8 @@ select,input{width:100%;background:#17171f;color:#fff;border:1px solid #34354a;b
 .tile{width:62px;height:62px;border-radius:18px;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-size:32px;position:relative;box-shadow:0 8px 18px #0005}
 .desk .app span{color:#fff;text-shadow:0 1px 4px #000a}
 .dock2{margin-top:auto;display:flex;justify-content:space-around;background:#ffffff33;border-radius:32px;padding:14px 8px 8px}
+.light.wb h1{color:#a21caf}.light.wb .grid .btn{background:#a21caf;color:#fff}
+.light.wb .card{background:#f2f1f0;color:#111}.light.wb .grid .card{background:none}
 </style></head><body>
 <div id="phone">
   <div id="status"><span id="time"></span><span id="day"></span><span>5G 🔋</span></div>
@@ -91,7 +93,7 @@ select,input{width:100%;background:#17171f;color:#fff;border:1px solid #34354a;b
 <script>
 const tg = window.Telegram?.WebApp; tg?.ready(); tg?.expand();
 const initData = tg?.initData || 'dev:' + (new URLSearchParams(location.search).get('user') || 'tester');
-const APPS = { market: ['🛒', '#00a862', 'Авито'], mine: ['📦', '#f59e0b', 'Мои тел.'], ads: ['📣', '#8b5cf6', 'Объявления'], bank: ['🏦', '#2563eb', 'Банк'], sleep: ['🌙', '#312e81', 'Сон'], biz: ['🏢', '#0d9488', 'Бизнес'], admin: ['🛠️', '#7c2d12', 'Админка'], top: ['🏆', '#dc2626', 'Рейтинг'], me: ['👤', '#4b5563', 'Профиль'] };
+const APPS = { wb: ['🛍️', '#a21caf', 'ВБ'], market: ['🛒', '#00a862', 'Авито'], mine: ['📦', '#f59e0b', 'Мои тел.'], ads: ['📣', '#8b5cf6', 'Объявления'], bank: ['🏦', '#2563eb', 'Банк'], sleep: ['🌙', '#312e81', 'Сон'], biz: ['🏢', '#0d9488', 'Бизнес'], admin: ['🛠️', '#7c2d12', 'Админка'], top: ['🏆', '#dc2626', 'Рейтинг'], me: ['👤', '#4b5563', 'Профиль'] };
 const SORTS = { deal: 'Выгодные', cheap: 'Дешёвые', rich: 'Дорогие', fresh: 'Новые', star: 'По рейтингу' };
 let pid = null, pfind = '', S, app = 'home', sort = 'deal', query = '', busy = false;
 const $ = id => document.getElementById(id);
@@ -139,15 +141,18 @@ function marketList() {
     btn('Купить', i.a, i.d))).join('') || box('Ничего не найдено. Поспи, появятся новые.');
 }
 
+const wbList = () => S.wb.filter(o => (M(o.model).brand + ' ' + M(o.model).name).toLowerCase().includes(query.toLowerCase()))
+  .map(o => card(M(o.model), `Новый · <b>${rub(o.price)}</b><br><small>Доставка: после сна</small>`, btn('В корзину', 'buyWB', { model: o.model, price: o.price }))).join('') || box('Ничего не найдено');
 const screens = {
   home: () => {
     const offers = S.lots.filter(l => l.mine && l.offer).length;
     const ico = (k, glyph, color, name) => `<button class="app" data-open="${k}"><div class="tile" style="background:${color}">${glyph}${k === 'ads' && offers ? `<em class="badge">${offers}</em>` : ''}</div>${name ? `<span>${name}</span>` : ''}</button>`;
     return `<div class="desk">
       <button class="balance" data-open="bank"><small>День ${S.me.day} · Мой баланс</small><b>${rub(S.me.balance)}</b><small>Уровень ${S.me.level} · сделок ${S.me.deals}</small></button>
-      <div class="apps">${ico('market', '🛍️', 'linear-gradient(145deg,#34d399,#059669)', 'Авито')}${ico('mine', '📱', 'linear-gradient(145deg,#fbbf24,#ea580c)', 'Мои тел.')}${ico('ads', '📣', 'linear-gradient(145deg,#c084fc,#7c3aed)', 'Объявления')}${ico('biz', '🏢', 'linear-gradient(145deg,#2dd4bf,#0f766e)', 'Бизнес')}${ico('top', '🏆', 'linear-gradient(145deg,#fb7185,#be123c)', 'Рейтинг')}${ico('me', '👤', 'linear-gradient(145deg,#94a3b8,#475569)', 'Профиль')}${S.role ? ico('admin', '🛠️', 'linear-gradient(145deg,#f97316,#7c2d12)', 'Админка') : ''}</div>
-      <div class="dock2">${ico('market', '🔍', '#ffffffd9', '')}${ico('bank', '🏦', '#ffffffd9', '')}${ico('sleep', '🌙', '#ffffffd9', '')}</div></div>`;
+      <div class="apps">${ico('market', '🛒', 'linear-gradient(145deg,#34d399,#059669)', 'Авито')}${ico('wb', '🛍️', 'linear-gradient(145deg,#e879f9,#7e22ce)', 'ВБ')}${ico('mine', '📱', 'linear-gradient(145deg,#fbbf24,#ea580c)', 'Мои тел.')}${ico('ads', '📣', 'linear-gradient(145deg,#c084fc,#7c3aed)', 'Объявления')}${ico('biz', '🏢', 'linear-gradient(145deg,#2dd4bf,#0f766e)', 'Бизнес')}${ico('top', '🏆', 'linear-gradient(145deg,#fb7185,#be123c)', 'Рейтинг')}${ico('me', '👤', 'linear-gradient(145deg,#94a3b8,#475569)', 'Профиль')}${S.role ? ico('admin', '🛠️', 'linear-gradient(145deg,#f97316,#7c2d12)', 'Админка') : ''}</div>
+      <div class="dock2">${ico('bank', '🏦', '#ffffffd9', '')}${ico('sleep', '🌙', '#ffffffd9', '')}</div></div>`;
   },
+  wb: () => `<input id="wq" placeholder="Поиск новых телефонов" value="${esc(query)}">` + (S.me.parcels.length ? box(`📦 В пути: ${S.me.parcels.map(x => M(x.model).name).join(', ')}<br><small>Придёт после сна</small>`) : '') + `<div id="wlist" class="grid">${wbList()}</div>`,
   biz: () => Object.entries(S.business).map(([k, b]) => { const l = S.me.biz[k] || 0; return box(`<b>${b.name}</b>${l ? ` · уровень ${l}` : ''}<br><small>Доход за день: ${rub(b.income * (l || 1))}</small><br>${l < 5 ? btn(`${l ? 'Улучшить' : 'Купить'} за ${rub(b.price * (l + 1))}`, 'buyBiz', { key: k }) : 'Максимум'}`); }).join('') + box('<small>Деньги с бизнесов приходят, когда ложишься спать.</small>'),
   admin: () => {
     const r = S.role, st = S.staff;
@@ -174,14 +179,16 @@ const screens = {
 function render() {
   $('time').textContent = new Date().toTimeString().slice(0, 5); $('day').textContent = app === 'home' ? '' : rub(S.me.balance);
   $('phone').classList.toggle('onhome', app === 'home');
-  $('phone').classList.toggle('light', app === 'market');
-  $('tabs').innerHTML = app === 'home' ? '' : [['market','🔍','Поиск'],['mine','📱','Мои тел.'],['ads','📣','Объявления'],['bank','🏦','Банк'],['me','👤','Профиль']].map(([k,i,n]) => `<button class="${k === app ? 'on' : ''}" data-open="${k}"><i>${i}</i>${n}</button>`).join('');
+  $('phone').classList.toggle('light', app === 'market' || app === 'wb');
+  $('phone').classList.toggle('wb', app === 'wb');
+  $('tabs').innerHTML = !['market','ads'].includes(app) ? '' : [['market','🔍','Поиск'],['ads','📣','Мои объявления'],['mine','➕','Продать']].map(([k,i,n]) => `<button class="${k === app ? 'on' : ''}" data-open="${k}"><i>${i}</i>${n}</button>`).join('');
   $('screen').innerHTML = (app === 'home' ? '' : `<h1>${APPS[app][2]}</h1>`) + screens[app]();
   app === 'home' ? tg?.BackButton?.hide() : tg?.BackButton?.show();
 }
 const open = a => { app = a; query = ''; if (S) { render(); $('screen').scrollTop = 0; api(); } };
 tg?.BackButton?.onClick(() => open('home'));
-document.addEventListener('input', e => { if (e.target.id === 'q') { query = e.target.value; $('list').innerHTML = marketList(); } });
+document.addEventListener('input', e => { if (e.target.id === 'wq') { query = e.target.value; $('wlist').innerHTML = wbList(); }
+  if (e.target.id === 'q') { query = e.target.value; $('list').innerHTML = marketList(); } });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.closest('#modal')) return;
   if (b.dataset.open) return open(b.dataset.open);
