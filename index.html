@@ -189,6 +189,16 @@ p.sys{margin:4px auto;background:#ffffff14;font-size:12px;border-radius:12px;tex
 @keyframes dot{0%,60%,100%{transform:none;opacity:.4}30%{transform:translateY(-5px);opacity:1}}
 .quick button:active,#send .btn:active{transform:scale(.92)}
 .quick button,#send .btn{transition:transform .12s}
+/* страницы рабочего стола */
+.pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -12px}
+.pages::-webkit-scrollbar{display:none}
+.page{flex:none;width:100%;scroll-snap-align:start;padding:4px 12px 6px}
+.page .apps{align-content:start;min-height:300px}
+.pager{display:flex;justify-content:center;gap:12px;padding:10px 0}
+.pager i{width:9px;height:9px;border-radius:50%;background:#ffffff33;transition:.2s}
+.pager i.on{background:#c026d3;box-shadow:0 0 10px #c026d3}
+.tile{width:66px;height:66px;border-radius:19px;box-shadow:inset 0 1px 0 #ffffff55,0 6px 16px #0008}
+svg.solid{fill:currentColor;stroke:none}
 </style></head><body>
 <div id="phone">
   <div id="status"><span id="time"></span><span id="day"></span><span>5G 🔋</span></div>
@@ -212,7 +222,16 @@ const PATHS = {
   chain: 'M4 10v11h16V10M3 4h18l1 5a3 3 0 01-5 1 3 3 0 01-5 0 3 3 0 01-5 0 3 3 0 01-5-1zM10 21v-6h4v6', top: 'M7 3h10v6a5 5 0 01-10 0zM7 5H3a4 4 0 004 5m10-5h4a4 4 0 01-4 5M12 14v4m-4 3h8',
   me: 'M12 12a5 5 0 100-10 5 5 0 000 10zM3 22a9 9 0 0118 0', admin: 'M12 2l8 3v6c0 6-4 9-8 11-4-2-8-5-8-11V5z', home: 'M3 11l9-8 9 8M5 10v11h5v-6h4v6h5V10' };
 const COLORS = { chats: ['#38bdf8', '#0369a1'], chat: ['#38bdf8', '#0369a1'], market: ['#10b981', '#047857'], wb: ['#d946ef', '#7e22ce'], mine: ['#3b82f6', '#1d4ed8'], ads: ['#f43f5e', '#be123c'], sleep: ['#4c1d95', '#1e1147'], biz: ['#fbbf24', '#d97706'], bank: ['#facc15', '#eab308'], repair: ['#8b5cf6', '#5b21b6'], buyback: ['#06b6d4', '#0e7490'], auction: ['#a855f7', '#6b21a8'], warehouse: ['#60a5fa', '#2563eb'], staff: ['#2dd4bf', '#0f766e'], chain: ['#fb7185', '#c2410c'], top: ['#22c55e', '#15803d'], me: ['#475569', '#1e293b'], admin: ['#f97316', '#9a3412'] };
-const svg = k => `<svg viewBox="0 0 24 24"><path d="${PATHS[k]}"/></svg>`;
+// залитые значки для рабочего стола
+const SOLID = {
+  sleep: 'M20 14.5A9 9 0 119.5 3.5 7.5 7.5 0 0020 14.5z', biz: 'M3 21V9l6 4V9l6 4V3h5l1 18zM7 16v2h2v-2zm5 0v2h2v-2zm5 0v2h2v-2z',
+  chats: 'M12 3C6.5 3 2 6.600 2 11c0 2.200 1.100 4.200 3 5.600L4 21l4.600-2.400q1.600.400 3.400.400c5.500 0 10-3.600 10-8s-4.500-8-10-8z',
+  me: 'M12 12a5 5 0 100-10 5 5 0 000 10zM3 22a9 9 0 0118 0z', warehouse: 'M12 2l9 4.500-9 4.500-9-4.500zM2.500 8.500l8.500 4.300V22l-8.500-4.300zM21.500 8.500L13 12.800V22l8.500-4.300z',
+  wb: 'M5 8h3V7a4 4 0 018 0v1h3l1 14H4zm5 0h4V7a2 2 0 00-4 0z', market: 'M2 12V3h9l11 11-8 8zM7 6a1.800 1.800 0 100 3.600A1.800 1.800 0 007 6z',
+  mine: 'M6 2h12v20H6zm5 16v2h2v-2z', top: 'M6 2h12v2h4v2a5 5 0 01-4.600 5A6 6 0 0113 14.900V18h4v4H7v-4h4v-3.100A6 6 0 016.600 11 5 5 0 012 6V4h4zM4 6a3 3 0 002 2.800V6zm14 0v2.800A3 3 0 0020 6z',
+  admin: 'M12 2l8 3v6c0 6-4 9-8 11-4-2-8-5-8-11V5z' };
+const svg = (k, solid) => solid ? `<svg class="solid" viewBox="0 0 24 24"><path fill-rule="evenodd" d="${solid}"/></svg>` : `<svg viewBox="0 0 24 24"><path d="${PATHS[k]}"/></svg>`;
+let homePage = 0;
 const SORTS = { deal: 'Выгодные', cheap: 'Дешёвые', rich: 'Дорогие', fresh: 'Новые', star: 'По рейтингу' };
 let pid = null, pfind = '', S, app = 'home', sort = 'deal', query = '', busy = false;
 const $ = id => document.getElementById(id);
@@ -295,8 +314,9 @@ const screens = {
       (c.closed ? '<div class="tgfoot"><p class="sys">Диалог закончен</p></div>' : `<div class="tgfoot"><div class="quick">${quick.map(([label, text]) => `<button data-say="${esc(text)}">${label}</button>`).join('')}</div><form id="send"><input id="msg" maxlength="200" autocomplete="off" placeholder="Сообщение" value="${esc(draft)}"><button class="btn" type="submit" aria-label="Отправить">➤</button></form></div>`) + '</div>'; },
   home: () => {
     const offers = S.lots.filter(l => l.mine && (l.offer || l.bid)).length;
-    const keys = ['market', 'chats', 'wb', 'mine', 'ads', 'sleep', 'biz', 'bank', 'repair', 'buyback', 'auction', 'warehouse', 'staff', 'chain', 'top', 'me', ...(S.role ? ['admin'] : [])];
-    return hero() + '<div class="apps">' + keys.map(k => { const name = APPS[k][2]; return `<button class="app" data-open="${k}"><div class="tile" style="background:linear-gradient(145deg,${COLORS[k][0]},${COLORS[k][1]})">${svg(k)}${k === 'ads' && offers ? `<em class="badge">${offers}</em>` : ''}</div>${name}</button>`; }).join('') + '</div>';
+    const pages = [['market', 'wb', 'mine', 'ads', 'sleep', 'biz', 'chats', 'buyback', 'bank', 'auction', 'top', 'me'], ['repair', 'warehouse', 'staff', 'chain', ...(S.role ? ['admin'] : [])]];
+    const icon = k => `<button class="app" data-open="${k}"><div class="tile" style="background:linear-gradient(160deg,${COLORS[k][0]},${COLORS[k][1]})">${svg(k, SOLID[k])}${k === 'ads' && offers ? `<em class="badge">${offers}</em>` : ''}</div>${APPS[k][2]}</button>`;
+    return hero() + `<div class="pages">${pages.map(list => `<div class="page"><div class="apps">${list.map(icon).join('')}</div></div>`).join('')}</div><div class="pager">${pages.map((_, i) => `<i class="${i === homePage ? 'on' : ''}"></i>`).join('')}</div>`;
   },
   wb: () => `<input id="wq" placeholder="Поиск новых телефонов" value="${esc(query)}">` + (S.me.parcels.length ? box(`📦 В пути: ${S.me.parcels.map(x => M(x.model).name).join(', ')}<br><small>Придёт после сна</small>`) : '') + `<div id="wlist" class="grid">${wbList()}</div>`,
   biz: () => Object.entries(S.business).map(([k, b]) => { const l = S.me.biz[k] || 0; return box(`<b>${b.name}</b>${l ? ` · уровень ${l}` : ''}<br><small>Доход за день: ${rub(b.income * (l || 1))}</small><br>${l < 5 ? btn(`${l ? 'Улучшить' : 'Купить'} за ${rub(b.price * (l + 1))}`, 'buyBiz', { key: k }) : 'Максимум'}`); }).join('') + box('<small>Деньги с бизнесов приходят, когда ложишься спать.</small>'),
@@ -347,10 +367,20 @@ function render() {
   $('phone').classList.toggle('inchat', app === 'chat');
   $('screen').innerHTML = (app === 'home' || app === 'chat' ? '' : `<div class="head"><button data-open="${app === 'chat' ? 'chats' : 'home'}" aria-label="Назад">‹</button><em class="mini" style="background:linear-gradient(145deg,${COLORS[app][0]},${COLORS[app][1]})">${svg(app)}</em><b>${APPS[app][2]}</b></div>`) + screens[app]();
   const msgs = document.querySelector('.tg .msgs'); if (msgs) msgs.scrollTop = msgs.scrollHeight;
+  const pages = document.querySelector('.pages');
+  if (pages) {
+    pages.scrollLeft = homePage * pages.clientWidth;
+    pages.onscroll = () => { homePage = Math.round(pages.scrollLeft / pages.clientWidth); document.querySelectorAll('.pager i').forEach((d, i) => d.classList.toggle('on', i === homePage)); };
+  }
   app === 'home' ? tg?.BackButton?.hide() : tg?.BackButton?.show();
 }
 const openChat = k => { cur = k; draft = ''; open('chat'); };
 const open = a => { app = a; query = ''; if (S) { render(); $('screen').scrollTop = 0; api(); } };
+// на компьютере листаем мышкой
+let dragX = null;
+document.addEventListener('pointerdown', e => { dragX = e.pointerType === 'mouse' && e.target.closest('.pages') ? e.clientX : null; });
+document.addEventListener('pointerup', e => { const box = document.querySelector('.pages'); if (dragX !== null && box && Math.abs(e.clientX - dragX) > 50) box.scrollBy({ left: (e.clientX < dragX ? 1 : -1) * box.clientWidth, behavior: 'smooth' }); dragX = null; });
+tg?.disableVerticalSwipes?.();
 tg?.BackButton?.onClick(() => open('home'));
 document.addEventListener('input', e => { if (e.target.id === 'wq') { query = e.target.value; $('wlist').innerHTML = wbList(); }
   if (e.target.id === 'q') { query = e.target.value; $('list').innerHTML = marketList(); } });
