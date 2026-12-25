@@ -47,6 +47,34 @@ Google Pixel|2024|Pixel 8a:30000
 Meizu|2023|Meizu 20 Pro:35000
 Tecno|2023|Phantom V Fold:45000
 Infinix|2024|GT 20 Pro:20000
+OnePlus|2021|OnePlus 9:20000
+Google Pixel|2019|Pixel 4:9000
+Samsung|2020|Galaxy A71:11000
+Xiaomi|2023|Xiaomi 13 Ultra:55000
+Motorola|2024|Razr 50:45000
+Samsung|2022|Galaxy S22 Ultra:38000
+Apple|2019|iPhone 11 Pro:18000
+Samsung|2021|Galaxy S21 Ultra:28000
+Google Pixel|2021|Pixel 6 Pro:20000
+Tecno|2024|Phantom V Fold2:60000
+Apple|2018|iPhone XR:12000
+Samsung|2020|Galaxy Note20 Ultra:25000
+Xiaomi|2021|Mi 11 Ultra:30000
+OnePlus|2022|OnePlus 10 Pro:28000
+Huawei|2021|P50 Pro:35000
+Motorola|2023|Edge 40 Neo:18000
+Redmi|2023|Redmi K70:30000
+Vivo|2024|Vivo X Fold3 Pro:110000
+OPPO|2024|Reno11 Pro:28000
+Infinix|2024|Note 40 Pro:18000
+Redmi|2024|Redmi Note 14 Pro+:30000
+Tecno|2024|Pova 6:16000
+Samsung|2025|Galaxy S25:65000
+Xiaomi|2024|Xiaomi 14 Civi:35000
+Google Pixel|2023|Pixel Fold:80000
+Honor|2024|Magic V3:110000
+OPPO|2023|Find N3 Flip:55000
+Motorola|2024|Edge 50 Ultra:48000
 `;
 
 const catalog = [];
