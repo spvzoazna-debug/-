@@ -370,7 +370,8 @@ const actions = {
     const m = model(id) || fail('Нет такой модели');
     const buf = Buffer.from(String(data), 'base64');
     if (buf.length > 250000 || buf[0] !== 0xff || buf[1] !== 0xd8) fail('Нужна картинка поменьше');
-    fs.mkdirSync(IMG, { recursive: true }); fs.writeFileSync(path.join(IMG, m.id + '.jpg'), buf); audit(u, `фото: ${m.name}`);
+    fs.mkdirSync(IMG, { recursive: true }); fs.writeFileSync(path.join(IMG, m.id + '.jpg'), buf);
+    fs.rmSync(path.join(IMG, `scene-${m.id}.jpg`), { force: true }); // старая сцена больше не подходит audit(u, `фото: ${m.name}`);
     return 'Фото сохранено';
   },
   sleep(u) {
@@ -429,7 +430,7 @@ function state(u) {
       mine: l.seller === u.id, seller: db.users[l.seller].name, rating: rating(db.users[l.seller]), ref: worth(l.item, u.day), defects: l.item.defects || [], bid: l.seller === u.id && l.bid ? { price: l.bid.price, name: db.users[l.bid.by]?.name } : null, myBid: l.bid?.by === u.id ? l.bid.price : null, offer: l.seller === u.id && l.offer ? { type: l.offer.type, price: l.offer.price } : null })),
     prices: onSale().map(m => ({ model: m.id, price: market(m, 'Новый', u.day), prev: u.day > 1 ? market(m, 'Новый', u.day - 1) : 0 })),
     top: Object.values(db.users).sort((a, b) => b.profit - a.profit).slice(0, 20).map(x => ({ name: x.name, profit: x.profit })),
-    catalog: catalog.map(m => ({ ...m, photo: fs.statSync(path.join(IMG, m.id + '.jpg'), { throwIfNoEntry: false })?.mtimeMs | 0 })),
+    catalog: catalog.map(m => ({ ...m, photo: fs.statSync(path.join(IMG, m.id + '.jpg'), { throwIfNoEntry: false })?.mtimeMs | 0, scene: fs.existsSync(path.join(IMG, `scene-${m.id}.jpg`)) })),
   };
 }
 

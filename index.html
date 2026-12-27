@@ -635,6 +635,8 @@ screens.home = () => {
 setInterval(() => { const c = $('wclock'); if (c) c.textContent = clock(); $('time').textContent = clock(); }, 15000);
 
 // ===== Авито =====
+// в объявлениях телефон лежит на столе, ткани и т.п.
+const listing = m => m.scene ? `<img class="ph" loading="lazy" src="img/scene-${m.id}.jpg">` : pic(m);
 let mtab = 'buy', showSort = false;
 const line = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const LINE = {
@@ -648,7 +650,7 @@ const condText = c => c.endsWith('ое') ? c + ' состояние' : c;
 const hue = s => [...s].reduce((n, c) => n + c.charCodeAt(0), 0) % 360;
 function lot(i) {
   const m = M(i.model), fav = (S.me.favs || []).includes(i.fav);
-  return `<div class="lot">${pic(m)}<div class="lot-info"><h3>${m.name}</h3><span class="n-pill">${condText(i.cond)}</span>${flaws(i)}<div class="lot-price">${rub(i.price)}</div>${diff(i.price, i.ref)}
+  return `<div class="lot">${listing(m)}<div class="lot-info"><h3>${m.name}</h3><span class="n-pill">${condText(i.cond)}</span>${flaws(i)}<div class="lot-price">${rub(i.price)}</div>${diff(i.price, i.ref)}
     <div class="seller"><i style="background:hsl(${hue(i.seller)} 65% 55%)">${esc(i.seller[0])}</i><span><b>${esc(i.seller)}</b><u>★</u> ${i.stars ?? i.rating ?? '—'}${i.reviews ? ` (${i.reviews})` : ''}</span></div>
     <div class="lot-foot"><small>📍 ${i.city}${i.km ? ', ' + i.km + ' км' : ''}</small>${i.player ? btn('Купить', 'buyPlayer', { lot: i.id, price: i.price }) + btn(i.myBid ? 'Торг: ' + rub(i.myBid) : 'Торг', 'bid', { lot: i.id }, 'alt') : btn('Написать', 'chatOpen', { model: i.model })}</div></div>
     <button class="heart ${fav ? 'on' : ''}" data-a="fav" data-d='${JSON.stringify({ key: i.fav })}' aria-label="В избранное">${fav ? '♥' : '♡'}</button></div>`;
@@ -662,7 +664,7 @@ marketList = () => {
     fresh: (a, b) => (!!b.player - !!a.player) || (!!b.isNew - !!a.isNew) || M(b.model).year - M(a.model).year, star: (a, b) => (b.stars || 0) - (a.stars || 0) };
   return items.sort(by[sort]).map(lot).join('') || box(mtab === 'fav' ? 'В избранном пусто. Нажми ♡ на объявлении.' : 'Ничего не найдено. Поспи, появятся новые.');
 };
-const sellList = () => S.me.inv.map(i => `<div class="lot">${pic(M(i.model))}<div class="lot-info"><h3>${M(i.model).name}</h3><span class="n-pill">${condText(i.cond)}</span>${flaws(i)}<div class="lot-price">${rub(i.value)}</div><small>Купил за ${rub(i.paid)}</small>
+const sellList = () => S.me.inv.map(i => `<div class="lot">${listing(M(i.model))}<div class="lot-info"><h3>${M(i.model).name}</h3><span class="n-pill">${condText(i.cond)}</span>${flaws(i)}<div class="lot-price">${rub(i.value)}</div><small>Купил за ${rub(i.paid)}</small>
   <div class="lot-foot">${btn('Продать', 'sell', { item: i.id, value: i.value })}${btn('Ремонт', 'goRepair', {}, 'alt')}</div></div></div>`).join('') || box('Продавать нечего. Сначала купи телефон.');
 screens.market = () => {
   const bell = offersCount();
