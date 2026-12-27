@@ -5,7 +5,7 @@ const chat = require('./chat');
 const TOKEN = process.env.BOT_TOKEN || '';
 const DEV = process.env.DEV === '1';           // только для локальной проверки
 const PORT = process.env.PORT || 3000;
-const DB = path.join(__dirname, 'db.json'), IMG = path.join(__dirname, 'img');
+const DB = path.join(__dirname, 'db.json'), IMG = path.join(__dirname, 'img'), AVITO = path.join(__dirname, 'avito');
 const OWNER = String(process.env.OWNER_ID || '').trim();   // Telegram ID владельца
 const ROLES = { owner: 'Владелец', admin: 'Админ', junior: 'Младший админ', tester: 'Тестер' };
 const BUSINESS = {
@@ -20,6 +20,9 @@ const BUSINESS = {
   computer: { name: 'Компьютерный магазин', price: 550000, income: 24000 },
   autosalon: { name: 'Автосалон', price: 1200000, income: 58000 },
 };
+const used = u => u.inv.length + u.parcels.length + db.lots.filter(l => l.seller === u.id).length;
+const today = () => new Date().toISOString().slice(0, 10);
+const staffBonus = u => u.staff.reduce((s, x) => s + (x.role === 'manager' ? .1 : .05), 0);
 const roleOf = u => OWNER && u.id === OWNER ? 'owner' : u.role || null;
 const need = (u, ...roles) => { if (!roles.includes(roleOf(u))) fail('Нет доступа'); };
 const audit = (u, text) => { (db.adminLog ??= []).unshift({ t: Date.now(), who: u.name, text }); db.adminLog.length = Math.min(db.adminLog.length, 200); };
@@ -32,21 +35,27 @@ const uid = () => crypto.randomUUID();
 const rnd = (a, b) => a + Math.random() * (b - a);
 const model = id => catalog.find(m => m.id === id);
 // Рыночная цена меняется раз в час, в пределах ±8%
+const EVENTS = [
+  { text: 'На рынке спокойно' },
+  { text: 'Вышел новый iPhone: прежние Apple дешевле на 15%', hit: m => m.brand === 'Apple', k: .85 },
+  { text: 'Мода на складные: Fold и Flip дороже на 25%', hit: m => /fold|flip/i.test(m.name), k: 1.25 },
+  { text: 'Распродажа на ВБ: новые телефоны дешевле на 12%', wb: .88 },
+];
+const eventOf = day => EVENTS[crypto.createHash('md5').update('ev' + Math.floor((day - 1) / 3)).digest()[0] % EVENTS.length];
+const holiday = () => { const d = new Date().toISOString().slice(5, 10); return d >= '12-20' || d <= '01-10'; };
 const market = (m, cond, day = 1) => {
+  const e = eventOf(day), k = e.hit?.(m) ? e.k : 1;
   const h = crypto.createHash('md5').update(m.id + ':' + day).digest()[0];
-  return Math.round(m.price * CONDITIONS[cond] * (0.92 + h / 255 * 0.16) / 100) * 100;
+  return Math.round((holiday() ? 1.1 : 1) * k * m.price * CONDITIONS[cond] * (0.92 + h / 255 * 0.16) / 100) * 100;
 };
-const CITIES = ['Москва', 'Санкт-Петербург', 'Екатеринбург', 'Казань', 'Новосибирск'];
-const SELLERS = ['DreamTech', 'TechMarket', 'Артём', 'МобиДом', 'Даша', 'Гаджет Плюс', 'Руслан', 'Марина', 'Телефоныч', 'Игорь', 'Алина', 'SmartPoint'];
 function shopOffers(u) {
   const names = Object.keys(CONDITIONS), h = x => crypto.createHash('md5').update(x + ':' + u.day).digest();
-  return onSale().filter(m => !u.bought.includes(m.id)).map(m => {
+  return avitoOnSale().filter(m => !u.bought.includes(m.id)).map(m => {
     const d = h('shop' + m.id), cond = names[d[0] % names.length];
     const k = 0.82 + d[1] / 255 * 0.36; // продавцы просят по-разному: бывают выгодные
-    const defects = breakage(`${m.id}:${u.day}`, cond, m);
+    const defects = breakage(`${m.id}:${u.day}`, cond);
     const ref = worth({ model: m.id, cond, defects }, u.day), price = Math.round(ref * k / 100) * 100;
-    const seller = SELLERS[d[3] % SELLERS.length], city = CITIES[d[4] % CITIES.length];
-    return { model: m.id, cond, defects, price, ref, isNew: d[2] < 50, seller, city, stars: (4 + d[5] % 11 / 10).toFixed(1), reviews: 5 + d[6] + d[7] % 90, km: (5 + d[8] % 90) / 10 };
+    return { model: m.id, cond, defects, price, ref, isNew: d[2] < 50 };
   });
 }
 
@@ -61,18 +70,21 @@ const DEFECTS = {
 const worth = (item, day) => Math.round(market(model(item.model), item.cond, day) * (item.defects || []).reduce((s, k) => s * (1 - DEFECTS[k].drop), 1) / 100) * 100;
 const fixCost = (m, key) => Math.max(300, Math.round(m.price * DEFECTS[key].fix / 100) * 100);
 // Поломки б/у телефона: одинаковы в пределах игрового дня
-function breakage(seed, cond, m) {
+function breakage(seed, cond) {
   if (cond === 'Новый') return [];
   const d = crypto.createHash('md5').update('def:' + seed).digest(), keys = Object.keys(DEFECTS);
   if (d[0] > 115) return [];
-  if (m.category === 'gpu') return ['dead']; // у видеокарты нет экрана, динамиков и камеры
   const list = [keys[d[1] % keys.length]];
   if (d[2] < 50 && list[0] !== 'dead') { const k = keys[d[3] % 4]; if (k !== list[0]) list.push(k); }
   return list;
 }
 
-// В продаже только телефоны с фото (видеокартам хватает значка). Остальные остаются в каталоге, чтобы не пропали уже купленные телефоны
-const onSale = () => catalog.filter(m => m.category === 'gpu' || fs.existsSync(path.join(IMG, m.id + '.jpg')));
+// Каталоги площадок разделены: модель закреплена только за одной площадкой.
+// WB_MODELS — модели, для которых в архиве есть фото Wildberries; остальные модели идут на Авито.
+const WB_MODELS = new Set(["apple-iphone-11-pro", "apple-iphone-12-pro", "apple-iphone-13-pro-max", "apple-iphone-14-pro", "apple-iphone-15", "apple-iphone-15-pro-max", "apple-iphone-16", "apple-iphone-16-pro", "apple-iphone-xr", "asus-rog-phone-7", "asus-rog-phone-8-pro", "asus-zenfone-10", "google-pixel-pixel-4", "google-pixel-pixel-6-pro", "google-pixel-pixel-7-pro", "google-pixel-pixel-8-pro", "google-pixel-pixel-8a", "google-pixel-pixel-9", "google-pixel-pixel-9-pro-xl", "google-pixel-pixel-fold", "honor-honor-200-pro", "honor-honor-90", "honor-honor-x9b", "honor-magic-v3", "honor-magic6-pro", "huawei-mate-50-pro", "huawei-p50-pro", "huawei-pura-70-ultra", "infinix-gt-20-pro", "infinix-note-40-pro", "motorola-edge-40-neo", "motorola-edge-50-pro", "motorola-edge-50-ultra", "motorola-razr-50", "nothing-phone-1", "nothing-phone-2", "oneplus-oneplus-10-pro", "oneplus-oneplus-11", "oneplus-oneplus-12", "oneplus-oneplus-9", "oneplus-oneplus-nord-4", "oppo-find-n3-flip", "oppo-find-x7-ultra", "oppo-reno11-pro", "oppo-reno12-pro", "poco-poco-f6-pro", "poco-poco-x5-pro", "poco-poco-x6-pro", "realme-realme-12-pro-plus", "realme-realme-gt-6", "redmi-redmi-k70", "redmi-redmi-note-12-pro", "redmi-redmi-note-13-pro-plus", "redmi-redmi-note-14-pro-plus", "samsung-galaxy-a55", "samsung-galaxy-a71", "samsung-galaxy-note20-ultra", "samsung-galaxy-s21-ultra", "samsung-galaxy-s22-ultra", "samsung-galaxy-s23-ultra", "samsung-galaxy-s24-ultra", "samsung-galaxy-s25", "samsung-galaxy-z-flip6", "samsung-galaxy-z-fold6", "sony-xperia-1-vi", "sony-xperia-5-v", "tecno-phantom-v-fold", "tecno-phantom-v-fold2", "tecno-pova-6", "vivo-vivo-v30", "vivo-vivo-x-fold3-pro", "vivo-vivo-x100-pro", "xiaomi-mi-11-ultra", "xiaomi-xiaomi-13-ultra", "xiaomi-xiaomi-14-civi", "xiaomi-xiaomi-14-ultra", "xiaomi-xiaomi-14t-pro"]);
+const onSale = () => catalog.filter(m => WB_MODELS.has(m.id) && fs.existsSync(path.join(IMG, m.id + '.jpg')));
+// На Авито показываем только модели, не закреплённые за WB, с доступным фото Авито.
+const avitoOnSale = () => catalog.filter(m => !WB_MODELS.has(m.id) && (m.avitoImage ? fs.existsSync(path.join(AVITO, m.avitoImage + '.jpg')) : fs.existsSync(path.join(AVITO, m.id + '.jpg'))));
 
 // Предложения скупки и аукциона обновляются по игровому дню
 function specialOffers(u, kind) {
@@ -83,16 +95,19 @@ function specialOffers(u, kind) {
     return ha-hb;
   }).slice(0,count).map((m,i) => {
     const cond = kind === 'buyback' ? ['Хорошее','Отличное','Как новый'][i%3] : ['Отличное','Как новый','Новый'][i%3];
-    const defects = kind === 'buyback' ? breakage(`${u.id}:${u.day}:${m.id}`, cond, m) : [];
+    const defects = kind === 'buyback' ? breakage(`${u.id}:${u.day}:${m.id}`, cond) : [];
     const ref = worth({ model: m.id, cond, defects }, u.day);
     const factor = kind === 'buyback' ? 0.62 + i*0.025 : 0.88 + i*0.035;
     return { id:`${kind}-${u.day}-${i}`, model:m.id, cond, defects, ref, price:Math.round(ref*factor/100)*100 };
-  });
+  }).filter(o => !u.taken.includes(o.id));
 }
 // Заполняет поля у старых и новых игроков
 const prepare = u => {
   u.parcels ??= []; u.biz ??= {}; u.slept ??= 0; u.day ??= 1; u.bought ??= []; u.ratings ??= {}; u.canRate ??= [];
-  u.chats ??= {}; u.staff ??= []; u.warehouseCap ??= 10; u.stores ??= []; u.transfers ??= [];
+  u.chats ??= {}; u.staff ??= []; u.warehouseCap ??= 10; u.stores ??= [];
+  u.taken ??= [];
+  if (u.transfers?.length) u.inv.push(...u.transfers.map(({ destination, days, sentAt, ...item }) => item)); // перевозок больше нет, товар возвращается на склад
+  delete u.transfers;
   u.code ??= crypto.randomBytes(4).toString('hex');
   return u;
 };
@@ -123,7 +138,11 @@ function visit(lot, boost = 1) {
   const chance = ratio < .85 ? .7 : ratio <= 1.05 ? .3 : ratio <= 1.25 ? .08 : .01;
   if (Math.random() > 1 - (1 - chance) ** boost) return;
   const [type, lo, hi] = [['Торопливый', .93, 1.02], ['Экономный', .75, .9], ['Богатый', 1, 1.15], ['Коллекционер', .95, 1.2], ['Обычный', .85, 1.03]][Math.floor(Math.random() * 5)];
-  lot.offer = { type, price: Math.round(Math.min(lot.price, ref * rnd(lo, hi)) / 100) * 100, max: ref * hi };
+  lot.offer = { id: uid(), type, price: Math.round(Math.min(lot.price, ref * rnd(lo, hi)) / 100) * 100, max: ref * hi };
+  if (TOKEN && APP_URL.startsWith('https://') && Date.now() - (seller.seen || 0) > 3e5 && Date.now() - (seller.pinged || 0) > 36e5) {
+    seller.pinged = Date.now();
+    tgApi('sendMessage', { chat_id: seller.id, text: `📱 Пришёл покупатель на ${model(lot.item.model).name}`, reply_markup: { inline_keyboard: [[{ text: '🎮 Открыть', web_app: { url: APP_URL } }]] } }).catch(e => console.error(e.message));
+  }
 }
 function tick() {
   for (const lot of db.lots) {
@@ -135,28 +154,15 @@ function tick() {
 
 function closeSale(lot, price) {
   const seller = db.users[lot.seller], profit = price - lot.item.paid;
-  seller.balance += price; seller.deals++; seller.profit += profit; xp(seller, 20);
-  seller.revenue = (seller.revenue || 0) + price; seller.tradeProfit = (seller.tradeProfit || 0) + profit;
+  seller.balance += price; seller.deals++; seller.profit += profit; xp(seller, 20); count(seller, 'sell');
   log(seller, `Продал ${model(lot.item.model).name}`, price);
   db.lots.splice(db.lots.indexOf(lot), 1);
 }
 
 const actions = {
-  fav(u, { key }) {
-    key = String(key || ''); if (!/^(shop|lot):[a-z0-9-]{1,80}$/.test(key)) fail('Нет такого объявления');
-    u.favs ??= [];
-    u.favs = u.favs.includes(key) ? u.favs.filter(k => k !== key) : [key, ...u.favs].slice(0, 100);
-  },
-  sendTicket(u, { text }) {
-    text = String(text || '').trim().slice(0, 500);
-    if (!text) fail('Напиши сообщение');
-    if (Date.now() - (u.ticketAt || 0) < 60000) fail('Подожди минуту перед следующим сообщением');
-    u.ticketAt = Date.now(); (db.tickets ??= []).unshift({ t: Date.now(), id: u.id, name: u.name, text }); db.tickets.length = Math.min(db.tickets.length, 100);
-    return 'Сообщение отправлено';
-  },
   buyShop(u, { model: id }) {
     const o = shopOffers(u).find(x => x.model === id) || fail('Нет такого товара');
-    if (u.inv.length + u.parcels.length + u.transfers.length >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
+    if (used(u) >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
     if (u.balance < o.price) fail('Не хватает денег');
     u.balance -= o.price; u.bought.push(id); u.inv.push({ id: uid(), model: id, cond: o.cond, defects: [...o.defects], paid: o.price });
     xp(u, 10); log(u, `Купил ${model(id).name}`, -o.price);
@@ -187,7 +193,7 @@ const actions = {
     const l = db.lots.find(x => x.id === lot) || fail('Уже продано');
     if (l.seller === u.id) fail('Это твоё объявление');
     if (l.price !== Number(price)) fail('Цена изменилась');
-    if (u.inv.length + u.parcels.length + u.transfers.length >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
+    if (used(u) >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
     if (u.balance < l.price) fail('Не хватает денег');
     u.balance -= l.price; u.inv.push({ ...l.item, paid: l.price });
     log(u, `Купил у игрока ${model(l.item.model).name}`, -l.price);
@@ -200,7 +206,7 @@ const actions = {
     const real = wbPrice(m, u.day);
     if (real !== Number(price)) fail('Цена изменилась');
     if (u.balance < real) fail('Не хватает денег');
-    if (u.inv.length + u.parcels.length + u.transfers.length >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
+    if (used(u) >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
     u.balance -= real; u.parcels.push({ id: uid(), model: id, cond: 'Новый', paid: real });
     xp(u, 10); log(u, `Заказ на ВБ: ${m.name}`, -real);
     return 'Заказ оформлен. Придёт после сна.';
@@ -214,12 +220,13 @@ const actions = {
   },
   chatOpen(u, { model: id, lot }) {
     const key = lot ? 's:' + lot : `b:${id}:${u.day}`;
-    if (u.chats[key]) return;
+    const now = lot && db.lots.find(x => x.id === lot)?.offer;
+    if (u.chats[key] && (!now || u.chats[key].oid === now.id)) return;
     let chat;
     if (lot) {
       const l = db.lots.find(x => x.id === lot && x.seller === u.id) || fail('Объявление не найдено');
       if (!l.offer) fail('Покупателя уже нет');
-      chat = { side: 'buyer', lot, model: l.item.model, name: `${l.offer.type} покупатель`, price: l.offer.price, limit: Math.round(Math.max(l.offer.price, l.offer.max) / 100) * 100, cond: l.item.cond,
+      chat = { side: 'buyer', oid: l.offer.id, lot, model: l.item.model, name: `${l.offer.type} покупатель`, price: l.offer.price, limit: Math.round(Math.max(l.offer.price, l.offer.max) / 100) * 100, cond: l.item.cond,
         msgs: [{ text: `Привет! Увидел ${model(l.item.model).name}. Дам ${l.offer.price} ₽` }] };
     } else {
       const o = shopOffers(u).find(x => x.model === id) || fail('Объявление уже снято');
@@ -242,12 +249,12 @@ const actions = {
       if (!offer) { c.closed = true; return 'Объявление уже неактуально'; }
     } else {
       l = db.lots.find(x => x.id === c.lot && x.seller === u.id);
-      if (!l?.offer) { c.closed = true; return 'Покупатель уже ушёл'; }
+      if (!l?.offer || l.offer.id !== c.oid) { c.closed = true; return 'Покупатель уже ушёл'; }
     }
     const before = { price: c.price, tries: c.tries };
     const res = chat.answer(c, text, (c.defects || []).map(k => DEFECTS[k].name.toLowerCase()).join(', '));
     if (res.deal && offer) {
-      if (u.balance < res.deal || u.inv.length + u.parcels.length + u.transfers.length >= u.warehouseCap) { Object.assign(c, before); fail(u.balance < res.deal ? 'Не хватает денег' : 'Склад заполнен'); }
+      if (u.balance < res.deal || used(u) >= u.warehouseCap) { Object.assign(c, before); fail(u.balance < res.deal ? 'Не хватает денег' : 'Склад заполнен'); }
       u.balance -= res.deal; u.bought.push(c.model); u.inv.push({ id: uid(), model: c.model, cond: offer.cond, defects: [...offer.defects], paid: res.deal });
       xp(u, 12); log(u, `Сторговал ${model(c.model).name}`, -res.deal);
     }
@@ -277,7 +284,7 @@ const actions = {
     const buyer = prepare(player(l.bid.by)), sum = l.bid.price;
     l.bid = null;
     if (!accept) return;
-    if (buyer.balance < sum || buyer.inv.length + buyer.parcels.length + (buyer.transfers || []).length >= buyer.warehouseCap) return 'У покупателя нет денег или места. Предложение снято';
+    if (buyer.balance < sum || used(buyer) >= buyer.warehouseCap) return 'У покупателя нет денег или места. Предложение снято';
     buyer.balance -= sum; buyer.inv.push({ ...l.item, paid: sum }); log(buyer, `Сторговал у игрока ${model(l.item.model).name}`, -sum); xp(buyer, 12);
     if (!buyer.canRate.some(x => x.code === u.code)) buyer.canRate.push({ code: u.code, name: u.name });
     closeSale(l, sum);
@@ -297,17 +304,17 @@ const actions = {
     const order = ['Плохое','Удовлетворительное','Хорошее','Отличное','Как новый','Новый'];
     const at = order.indexOf(i.cond);
     if (at < 0 || at >= order.length-1) fail('Этот телефон уже в идеальном состоянии');
-    const cost = Math.max(500, Math.round(model(i.model).price * 0.06 / 100) * 100);
+    const cost = Math.max(500, Math.round(model(i.model).price * 0.12 / 100) * 100);
     if (u.balance < cost) fail('Не хватает денег на ремонт');
     u.balance -= cost; i.cond = order[at+1]; log(u, `Ремонт ${model(i.model).name}: ${i.cond}`, -cost); xp(u, 8);
     return `Ремонт завершён. Новое состояние: ${i.cond}`;
   },
   buybackItem(u, { offer }) {
     const o = specialOffers(u,'buyback').find(x=>x.id===offer) || fail('Предложение уже закончилось');
-    if (u.inv.length + u.parcels.length + u.transfers.length >= u.warehouseCap) fail('Склад заполнен. Расширь его.');
+    if (used(u) >= u.warehouseCap) fail('Склад заполнен. Расширь его.');
     if (u.balance < o.price) fail('Не хватает денег');
     u.balance -= o.price; u.inv.push({ id:uid(), model:o.model, cond:o.cond, defects:[...o.defects], paid:o.price });
-    log(u, `Скупка: ${model(o.model).name}`, -o.price); xp(u, 12);
+    u.taken.push(o.id); log(u, `Скупка: ${model(o.model).name}`, -o.price); xp(u, 12);
   },
   hireStaff(u, { role }) {
     if (!['seller','manager'].includes(role)) fail('Неизвестная должность');
@@ -321,16 +328,6 @@ const actions = {
     const i=u.staff.findIndex(x=>x.id===id); if(i<0) fail('Сотрудник не найден');
     const x=u.staff.splice(i,1)[0]; log(u, `Уволен ${x.role==='manager'?'менеджер':'продавец'}`, 0);
   },
-  transport(u, { item, city }) {
-    const cities = ['Москва', 'Санкт-Петербург', 'Екатеринбург', 'Казань', 'Новосибирск'];
-    if (!cities.includes(city)) fail('Выбери город назначения');
-    const i = u.inv.findIndex(x => x.id === item);
-    if (i < 0) fail('Товар не найден на складе');
-    const product = u.inv.splice(i, 1)[0];
-    u.transfers.push({ ...product, destination: city, days: 1, sentAt: u.day });
-    log(u, `Отправлен товар в ${city}: ${model(product.model).name}`, 0);
-    return `Товар отправлен в ${city}. Доставка займёт один игровой день.`;
-  },
   expandWarehouse(u) {
     const cost = 50000 + Math.floor((u.warehouseCap-10)/10)*35000;
     if(u.balance<cost) fail('Не хватает денег на расширение');
@@ -338,10 +335,10 @@ const actions = {
   },
   buyAuction(u, { id }) {
     const o=specialOffers(u,'auction').find(x=>x.id===id) || fail('Аукционный лот завершён');
-    if(u.inv.length+u.parcels.length+u.transfers.length>=u.warehouseCap) fail('Склад заполнен. Расширь его.');
+    if(used(u)>=u.warehouseCap) fail('Склад заполнен. Расширь его.');
     if(u.balance<o.price) fail('Не хватает денег');
     u.balance-=o.price; u.inv.push({id:uid(),model:o.model,cond:o.cond,paid:o.price});
-    log(u,`Аукцион: ${model(o.model).name}`,-o.price); xp(u,18);
+    u.taken.push(o.id); log(u,`Аукцион: ${model(o.model).name}`,-o.price); xp(u,18);
     return 'Лот выигран и добавлен на склад';
   },
   buyStore(u) {
@@ -370,22 +367,33 @@ const actions = {
     const m = model(id) || fail('Нет такой модели');
     const buf = Buffer.from(String(data), 'base64');
     if (buf.length > 250000 || buf[0] !== 0xff || buf[1] !== 0xd8) fail('Нужна картинка поменьше');
-    fs.mkdirSync(IMG, { recursive: true }); fs.writeFileSync(path.join(IMG, m.id + '.jpg'), buf);
-    fs.rmSync(path.join(IMG, `scene-${m.id}.jpg`), { force: true }); // старая сцена больше не подходит audit(u, `фото: ${m.name}`);
+    fs.mkdirSync(IMG, { recursive: true }); fs.writeFileSync(path.join(IMG, m.id + '.jpg'), buf); audit(u, `фото: ${m.name}`);
     return 'Фото сохранено';
+  },
+  premium(u) {
+    if (u.premium) fail('Премиум уже активен');
+    if (u.balance < 50000) fail('Не хватает денег');
+    u.balance -= 50000; u.premium = true; log(u, 'Премиум', -50000);
+  },
+  bonus(u) {
+    if (u.bonusDay === today()) fail('Подарок уже получен. Приходи завтра.');
+    const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    u.streak = u.bonusDay === yesterday ? (u.streak || 0) + 1 : 1;
+    u.bonusDay = today(); const gift = (u.premium ? 2000 : 1000) * Math.min(u.streak, 7); u.balance += gift; log(u, 'Ежедневный подарок', gift);
+    return `Подарок получен: ${gift} ₽. Дней подряд: ${u.streak}`;
   },
   sleep(u) {
     const got = u.parcels.length; u.inv.push(...u.parcels.splice(0));
-    const delivered = u.transfers.filter(x => x.days <= 1);
-    u.transfers = u.transfers.filter(x => x.days > 1).map(x => ({ ...x, days: x.days - 1 }));
-    for (const x of delivered) { const { destination, days, sentAt, ...item } = x; item.city = destination; u.inv.push(item); log(u, `Доставка завершена: ${model(item.model).name} в ${destination}`, 0); }
     const food = Math.min(u.balance, 300);
-    u.day++; u.bought = []; u.balance -= food; log(u, `День ${u.day}: еда и жильё`, -food);
+    if (u.debt) u.debt = Math.ceil(u.debt * 1.03);
+    u.day++; u.bought = []; u.taken = []; u.balance -= food; log(u, `День ${u.day}: еда и жильё`, -food);
     let came = 0;
-    const wages = u.staff.reduce((s,x)=>s+x.wage,0);
+    if (u.paidDay !== today()) { u.paidDay = today(); u.paidNaps = 0; }
+    const paid = u.paidNaps++ < 3;
+    const wages = paid ? u.staff.reduce((s,x)=>s+x.wage,0) : 0;
     const payroll = Math.min(u.balance,wages); if(payroll){u.balance-=payroll;log(u,'Зарплата сотрудникам',-payroll);}
     const baseIncome = Object.entries(u.biz).reduce((s, [k, l]) => s + BUSINESS[k].income * l, 0);
-    const income = Math.round(baseIncome * (1 + u.staff.length*0.05)) + u.stores.length*18000;
+    const income = paid ? Math.round(baseIncome * (1 + staffBonus(u))) + u.stores.length*18000 : 0;
     if (income) { u.balance += income; u.profit += income; log(u, 'Доход с бизнесов', income); }
     for (const lot of db.lots.filter(l => l.seller === u.id)) {
       const had = lot.offer; lot.offer = null; visit(lot, 3); lot.checked = Date.now();
@@ -395,6 +403,8 @@ const actions = {
   },
   transfer(u, { to, sum }) {
     sum = Number(sum);
+    if (u.debt) fail('Сначала погаси кредит');
+    if (u.deals < 3 && !roleOf(u)) fail('Переводы откроются после 3 продаж');
     if (!Number.isSafeInteger(sum) || sum < 1) fail('Неверная сумма');
     const r = Object.values(db.users).find(x => x.code === String(to).trim().toLowerCase()) || fail('Получатель не найден');
     if (r.id === u.id) fail('Это твой счёт');
@@ -412,25 +422,99 @@ const actions = {
   },
 };
 
-const wbPrice = (m, day) => Math.round(market(m, 'Новый', day) * 1.12 / 100) * 100;
+// Задания на день, заказы клиентов, шаги обучения
+const QUESTS = [['buy', 'Купи 2 телефона', 2, 1500], ['repair', 'Отремонтируй телефон', 1, 1000], ['sell', 'Продай 2 телефона', 2, 3000]];
+function quests(u) {
+  if (u.q?.date !== today()) u.q = { date: today(), n: {}, got: [] };
+  return u.q;
+}
+function count(u, k) {
+  const q = quests(u); q.n[k] = (q.n[k] || 0) + 1;
+  (u.ever ??= {})[k] = 1;
+}
+for (const [name, k] of [['buyShop', 'buy'], ['buyAuction', 'buy'], ['buyPlayer', 'buy'], ['buybackItem', 'buy'], ['buyWB', 'buy'], ['repairItem', 'repair']]) {
+  const run = actions[name];
+  actions[name] = (u, d) => { const note = run(u, d); count(u, k); return note; };
+}
+const CONDS = Object.keys(CONDITIONS);
+function orders(u) {
+  const block = Math.floor((u.day - 1) / 3);
+  const brands = [...new Set(avitoOnSale().map(m => m.brand))].filter(b => b !== 'Авито');
+  if (!brands.length) return [];
+  return [0, 1, 2].map(n => {
+    const h = crypto.createHash('md5').update(`${u.id}:${block}:${n}`).digest(), id = `${block}-${n}`;
+    return { id, brand: brands[h[0] % brands.length], cond: CONDS[1 + h[1] % 3], days: block * 3 + 4 - u.day, done: (u.ordersDone || []).includes(id) };
+  });
+}
+const fits = (i, o) => model(i.model).brand === o.brand && CONDS.indexOf(i.cond) <= CONDS.indexOf(o.cond) && !i.defects?.length;
+actions.claim = (u, { id }) => {
+  const q = quests(u), t = QUESTS.find(x => x[0] === id);
+  if (!t || q.got.includes(id) || (q.n[id] || 0) < t[2]) fail('Задание ещё не выполнено');
+  q.got.push(id); u.balance += t[3]; xp(u, 30); log(u, `Задание: ${t[1]}`, t[3]);
+  return `Награда: ${t[3]} ₽ и 30 XP`;
+};
+actions.fill = (u, { order, item }) => {
+  const o = orders(u).find(x => x.id === order && !x.done) || fail('Заказ уже закрыт');
+  const n = u.inv.findIndex(i => i.id === item && fits(i, o));
+  if (n < 0) fail('Этот телефон не подходит');
+  const [i] = u.inv.splice(n, 1), price = Math.round(worth(i, u.day) * 1.2 / 100) * 100;
+  u.ordersDone = [...(u.ordersDone || []), o.id].slice(-10);
+  u.balance += price; u.profit += price - i.paid; u.deals++; xp(u, 30); count(u, 'sell');
+  log(u, `Заказ клиента: ${model(i.model).name}`, price);
+  return `Клиент заплатил ${price} ₽`;
+};
+actions.loan = u => {
+  if (u.debt) fail('Сначала погаси текущий кредит');
+  const sum = 50000 * u.level; u.debt = sum; u.balance += sum; log(u, 'Кредит', sum);
+};
+actions.repay = u => {
+  const sum = Math.min(u.balance, u.debt || 0); if (!sum) fail('Нечем гасить');
+  u.balance -= sum; u.debt -= sum; log(u, 'Погашение кредита', -sum);
+};
+// коллекция: награда за 5 разных моделей одного бренда
+function album(u) {
+  u.album = [...new Set([...(u.album || []), ...u.inv.map(i => i.model)])];
+  const n = {};
+  for (const id of u.album) { const b = model(id)?.brand; if (b && b !== 'Авито') n[b] = (n[b] || 0) + 1; }
+  return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([brand, have]) => ({ brand, have, got: (u.albumGot || []).includes(brand) }));
+}
+actions.albumClaim = (u, { brand }) => {
+  const a = album(u).find(x => x.brand === brand);
+  if (!a || a.have < 5 || a.got) fail('Награда пока недоступна');
+  (u.albumGot ??= []).push(brand); u.balance += 10000; log(u, `Коллекция ${brand}`, 10000);
+};
+actions.nyGift = u => {
+  if (!holiday()) fail('Праздники закончились');
+  if (u.nyDay === today()) fail('Коробка уже открыта. Приходи завтра.');
+  u.nyDay = today(); const sum = 1000 * (1 + Math.floor(Math.random() * 10));
+  u.balance += sum; log(u, 'Новогодняя коробка', sum);
+  return `🎄 В коробке ${sum} ₽`;
+};
+const board = u => ({
+  ny: holiday() ? { open: u.nyDay !== today() } : null,
+  event: eventOf(u.day).text, loan: 50000 * u.level, album: album(u),
+  quests: QUESTS.map(([id, name, need, pay]) => ({ id, name, need, pay, have: Math.min(need, quests(u).n[id] || 0), got: quests(u).got.includes(id) })),
+  orders: orders(u).map(o => ({ ...o, fit: u.inv.filter(i => fits(i, o)).map(i => ({ id: i.id, name: model(i.model).name, price: Math.round(worth(i, u.day) * 1.2 / 100) * 100 })) })),
+  guide: u.deals ? null : [['buy', 'Купи телефон на Авито'], ['repair', 'Отремонтируй его в «Ремонте»'], ['sell', 'Выстави в «Мои тел.» и продай']].map(([k, t]) => ({ t, done: !!u.ever?.[k] })),
+});
+
+const wbPrice = (m, day) => Math.round(market(m, 'Новый', day) * 1.12 * (eventOf(day).wb || 1) / 100) * 100;
 function state(u) {
   const role = roleOf(u);
   return {
-    role, roles: ROLES, business: BUSINESS,
+    role, roles: ROLES, business: BUSINESS, board: board(u),
     defectNames: Object.fromEntries(Object.entries(DEFECTS).map(([k, d]) => [k, d.name])), warehouseCost: 50000 + Math.floor((u.warehouseCap - 10) / 10) * 35000,
     staffPrices: { seller:25000, wage:500, manager:90000, managerWage:1800 },
     staff: role && role !== 'tester' ? {
       players: Object.values(db.users).map(p => ({ id: p.id, name: p.name, balance: p.balance, role: roleOf(p) })),
       log: role === 'junior' ? [] : (db.adminLog || []).slice(0, 30),
-      tickets: role === 'junior' ? [] : (db.tickets || []).slice(0, 30),
     } : null,
-    me: { ...u, chats: Object.fromEntries(Object.entries(u.chats).map(([k, { limit, ...c }]) => [k, c])), haggle: undefined, pending: undefined, warehouseCost: 50000 + Math.floor((u.warehouseCap - 10) / 10) * 35000, staffCount:u.staff.length, inv: u.inv.map(i => ({ ...i, value: worth(i, u.day), fixes: (i.defects || []).map(k => ({ key: k, cost: fixCost(model(i.model), k) })) })) },
+    me: { ...u, used: used(u), bonusReady: u.bonusDay !== today(), bonusPct: Math.round(staffBonus(u) * 100), chats: Object.fromEntries(Object.entries(u.chats).map(([k, { limit, ...c }]) => [k, c])), haggle: undefined, pending: undefined, warehouseCost: 50000 + Math.floor((u.warehouseCap - 10) / 10) * 35000, staffCount:u.staff.length, inv: u.inv.map(i => ({ ...i, value: worth(i, u.day), fixes: (i.defects || []).map(k => ({ key: k, cost: fixCost(model(i.model), k) })) })) },
     buyback:specialOffers(u,'buyback'), auctions:specialOffers(u,'auction'), storePrice:250000+u.stores.length*175000, shop: shopOffers(u), wb: onSale().map(m => ({ model: m.id, price: wbPrice(m, u.day) })), myRating: rating(u),
     lots: db.lots.map(l => ({ id: l.id, price: l.price, model: l.item.model, cond: l.item.cond,
       mine: l.seller === u.id, seller: db.users[l.seller].name, rating: rating(db.users[l.seller]), ref: worth(l.item, u.day), defects: l.item.defects || [], bid: l.seller === u.id && l.bid ? { price: l.bid.price, name: db.users[l.bid.by]?.name } : null, myBid: l.bid?.by === u.id ? l.bid.price : null, offer: l.seller === u.id && l.offer ? { type: l.offer.type, price: l.offer.price } : null })),
-    prices: onSale().map(m => ({ model: m.id, price: market(m, 'Новый', u.day), prev: u.day > 1 ? market(m, 'Новый', u.day - 1) : 0 })),
     top: Object.values(db.users).sort((a, b) => b.profit - a.profit).slice(0, 20).map(x => ({ name: x.name, profit: x.profit })),
-    catalog: catalog.map(m => ({ ...m, photo: fs.statSync(path.join(IMG, m.id + '.jpg'), { throwIfNoEntry: false })?.mtimeMs | 0, scene: fs.existsSync(path.join(IMG, `scene-${m.id}.jpg`)) })),
+    catalog: catalog.map(m => ({ ...m, photo: fs.statSync(path.join(IMG, m.id + '.jpg'), { throwIfNoEntry: false })?.mtimeMs | 0 })),
   };
 }
 
@@ -443,6 +527,14 @@ http.createServer((req, res) => {
   if (req.method === 'GET' && img) {
     return fs.readFile(path.join(IMG, img[1] + '.jpg'), (e, d) => e ? send(res, 404, '') : send(res, 200, d, 'image/jpeg'));
   }
+  const avitoImg = url.match(/^\/avito\/([a-z0-9-]+)\.jpg$/);
+  if (req.method === 'GET' && avitoImg) {
+    const generated = avitoImg[1].match(/^avito-phone-(\d{3})$/);
+    const imageName = generated ? String(((Number(generated[1]) - 1) % 240) + 1).padStart(3, '0') : avitoImg[1];
+    return fs.readFile(path.join(AVITO, imageName + '.jpg'), (e, d) => e ? send(res, 404, '') : send(res, 200, d, 'image/jpeg'));
+  }
+  const wall = url.match(/^\/wall\/([1-4])\.jpg$/);
+  if (req.method === 'GET' && wall) return send(res, 200, fs.readFileSync(path.join(__dirname, 'wall', wall[1] + '.jpg')), 'image/jpeg');
   if (req.method !== 'POST' || url !== '/api') return send(res, 404, '');
   let raw = '';
   req.on('data', c => { raw += c; if (raw.length > 4e5) req.destroy(); });
@@ -453,7 +545,7 @@ http.createServer((req, res) => {
       if (!tg) return send(res, 401, JSON.stringify({ error: 'Открой игру через Telegram' }));
       const id = String(tg.id);
       const u = Object.hasOwn(db.users, id) ? db.users[id] : (db.users[id] = { id, name: String(tg.first_name || 'Игрок').slice(0, 40), balance: 50000, xp: 0, level: 1, deals: 0, profit: 0, inv: [], history: [] });
-      prepare(u); tick();
+      prepare(u); u.seen = Date.now(); tick();
       let note;
       if (action !== 'state') {
         if (!Object.hasOwn(actions, action)) fail('Неизвестное действие');
@@ -504,3 +596,4 @@ async function bot() {
   }
 }
 bot();
+setInterval(() => { tick(); save(); }, 60000);
