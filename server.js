@@ -1,6 +1,6 @@
 // PHONE TYCOON, этап 1. Без зависимостей: node server.js
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
-const catalog = require('./catalog');
+const catalog = require('./catalog (4)');
 const chat = require('./chat');
 const TOKEN = process.env.BOT_TOKEN || '';
 const DEV = process.env.DEV === '1';           // только для локальной проверки
