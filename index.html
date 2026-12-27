@@ -384,7 +384,9 @@ const M = id => S.catalog.find(m => m.id === id);
 document.addEventListener('error', e => { if (e.target.matches?.('img.ph')) e.target.outerHTML = `<div class="ph">${e.target.src.includes('nvidia-') ? '🎮' : '📱'}</div>`; }, true);
 const pic = (m, source = 'wb') => { const src = source === 'avito' || !m.photo ? `avito/${m.id}.jpg` : (m.photo ? `img/${m.id}.jpg?v=${m.photo}` : ''); return src ? `<img class="ph" loading="lazy" src="${src}">` : '<div class="ph">📱</div>'; };
 const flaws = x => x.defects?.length ? `<br><small class="bad">⚠️ ${x.defects.map(k => S.defectNames[k]).join(', ')}</small>` : '';
-const fixes = i => (i.fixes || []).map(f => btn(`🔧 ${S.defectNames[f.key]}: ${rub(f.cost)}`, 'fixDefect', { item: i.id, key: f.key }, 'alt')).join('');
+const fixSum = list => list.reduce((s, i) => s + (i.fixes || []).reduce((a, f) => a + f.cost, 0), 0);
+const fixes = i => fixSum([i]) ? btn(`🔧 Починить всё: ${rub(fixSum([i]))}`, 'fixAll', { item: i.id }, 'alt') : '';
+const fixEvery = () => fixSum(S.me.inv) ? box(btn(`🔧 Починить все телефоны: ${rub(fixSum(S.me.inv))}`, 'fixAll')) : '';
 const card = (m, info, btns, source = 'wb') => `<div class="card">${pic(m, source)}<div class="grow"><b>${m.name}</b><br><small>${m.brand} · ${m.year}</small><br>${info}<div>${btns}</div></div></div>`;
 const box = html => `<div class="card"><div class="grow">${html}</div></div>`;
 const btn = (label, a, d = {}, cls = '') => `<button class="btn ${cls}" data-a="${a}" data-d='${JSON.stringify(d)}'>${label}</button>`;
@@ -466,7 +468,7 @@ const screens = {
   wb: () => `<input id="wq" placeholder="Поиск новых телефонов" value="${esc(query)}">` + (S.me.parcels.length ? box(`📦 В пути: ${S.me.parcels.map(x => M(x.model).name).join(', ')}<br><small>Придёт после сна</small>`) : '') + `<div id="wlist" class="grid">${wbList()}</div>`,
   biz: () => Object.entries(S.business).map(([k, b]) => { const l = S.me.biz[k] || 0; return box(`<b>${b.name}</b>${l ? ` · уровень ${l}` : ''}<br><small>Доход за день: ${rub(b.income * (l || 1))}</small><br>${l < 5 ? btn(`${l ? 'Улучшить' : 'Купить'} за ${rub(b.price * (l + 1))}`, 'buyBiz', { key: k }) : 'Максимум'}`); }).join('') + box('<small>Деньги с бизнесов приходят, когда ложишься спать.</small>'),
   repair: () => box(`<b>🛠️ Сервисный центр</b><br><small>Улучши состояние телефона перед продажей. Каждый ремонт повышает состояние на одну ступень.</small>`) +
-    (S.me.inv.map(i => { const m=M(i.model); return card(m, `${i.cond} · покупка ${rub(i.paid)}${flaws(i)}<br><small>Рыночная цена: ${rub(i.value)}</small>`, fixes(i) + btn('Улучшить состояние', 'repairItem', { item:i.id })); }).join('') || box('Нет телефонов для ремонта. Купи устройство или воспользуйся скупкой.')),
+    fixEvery() + (S.me.inv.map(i => { const m=M(i.model); return card(m, `${i.cond} · покупка ${rub(i.paid)}${flaws(i)}<br><small>Рыночная цена: ${rub(i.value)}</small>`, fixes(i) + btn('Улучшить состояние', 'repairItem', { item:i.id })); }).join('') || box('Нет телефонов для ремонта. Купи устройство или воспользуйся скупкой.')),
   buyback: () => box(`<b>♻️ Скупка у жителей</b><br><small>Покупай подержанные телефоны по специальным предложениям. Предложения обновляются после сна.</small>`) +
     (S.buyback.map(o => card(M(o.model), `${o.cond} · <b>${rub(o.price)}</b>${flaws(o)}<br>${diff(o.price,o.ref)}`, btn('Выкупить', 'buybackItem', { offer:o.id }))).join('') || box('Сегодня предложений нет. Загляни завтра.')),
   staff: () => box(`<b>👥 Команда магазина</b><br><small>Сотрудники увеличивают доход бизнесов. Менеджеры дают больший бонус. Зарплата списывается каждый игровой день.</small><br><b>Команда: ${S.me.staffCount} · Бонус дохода: +${S.me.bonusPct}%</b>`) +
@@ -490,7 +492,7 @@ const screens = {
   },
   market: () => `<div class="seg"><button class="on">Покупка</button><button data-open="mine">Продажа</button></div><input id="q" placeholder="Поиск: iPhone, Samsung…" value="${esc(query)}"><div class="chips">${Object.entries(SORTS).map(([k, n]) => `<button class="${k === sort ? 'on' : ''}" data-sort="${k}">${n}</button>`).join('')}</div>` +
     S.me.canRate.map(r => box(`Оцени продавца <b>${esc(r.name)}</b><br>${[1, 2, 3, 4, 5].map(n => btn(n + '★', 'rate', { code: r.code, stars: n }, 'alt')).join('')}`)).join('') + `<div id="list" class="grid">${marketList()}</div>`,
-  mine: () => S.me.inv.map(i => card(M(i.model), `${i.cond}${flaws(i)}<br><small>Купил за ${rub(i.paid)} · рынок ${rub(i.value)}</small>`, btn('Продать', 'sell', { item: i.id, value: i.value }) + fixes(i))).join('') || box('Пусто. Загляни в Авито.'),
+  mine: () => fixEvery() + (S.me.inv.map(i => card(M(i.model), `${i.cond}${flaws(i)}<br><small>Купил за ${rub(i.paid)} · рынок ${rub(i.value)}</small>`, btn('Продать', 'sell', { item: i.id, value: i.value }) + fixes(i))).join('') || box('Пусто. Загляни в Авито.')),
   ads: () => S.lots.filter(l => l.mine).map(l => card(M(l.model),
     `${l.cond} · <b>${rub(l.price)}</b>${flaws(l)}<br>${diff(l.price, l.ref)}` + (l.offer ? `<br>💬 ${l.offer.type} покупатель: <b>${rub(l.offer.price)}</b>` : '<br><small>Ждём покупателя</small>') + (l.bid ? `<br>🤝 ${esc(l.bid.name)} предлагает <b>${rub(l.bid.price)}</b><br>${btn('Согласен', 'answerBid', { lot: l.id, accept: true, price: l.bid.price })}${btn('Нет', 'answerBid', { lot: l.id, accept: false, price: l.bid.price }, 'alt')}` : ''),
     (l.offer ? btn('Принять', 'answer', { lot: l.id, choice: 'accept' }) + btn('Написать', 'chatOpen', { lot: l.id }, 'alt') + btn('Отказать', 'answer', { lot: l.id, choice: 'no' }, 'alt') : btn('Обновить', 'state', {}, 'alt')) + btn('Снять', 'cancel', { lot: l.id }, 'alt'))).join('') || box('Объявлений нет. Выставь телефон из «Мои тел.».'),
@@ -579,6 +581,7 @@ document.addEventListener('click', async e => {
   else if (a === 'bid') { const price = await dialog('Твоя цена, ₽', ''); if (price) api(a, { ...d, price }); }
   else if (a === 'transfer') api('transfer', { to: $('tto').value, sum: $('tsum').value });
   else if (a === 'money') { const sum = await dialog('Сколько добавить? С минусом, чтобы забрать', ''); if (sum) api('money', { id: d.id, sum }); }
+  else if (a === 'loan') { const sum = await dialog('Сумма кредита, ₽', ''); if (sum) api('loan', { sum: String(sum).replace(/\s/g, '') }); }
   else if (a === 'sleep') nap();
   else api(a, d);
 });
@@ -707,7 +710,7 @@ screens.quests=()=>{const b=S.board;
 const baseQuests=screens.quests;
 screens.quests=()=>{const b=S.board,d=S.me.debt||0;
   return (b.ny?box(`<b>🎄 Новый год</b><br><small>Спрос вырос: телефоны дороже на 10%. Подарочная коробка раз в день.</small><br>${b.ny.open?btn('Открыть коробку','nyGift'):'✅ Открыта'}`):'')+box(`📈 <b>${b.event}</b>`)+baseQuests()
-    +box(`<b>🏦 Кредит</b><br><small>${d?'Долг: '+rub(d):'Доступно: '+rub(b.loan)}. Проценты: 3% за каждый сон.</small><br>${d?btn('Погасить','repay'):btn('Взять','loan')}`)
+    +box(`<b>🏦 Кредит</b><br><small>${d?'Долг: '+rub(d):'Долга нет'}. Проценты: 3% за каждый сон.</small><br>${btn('Взять','loan')}${d?btn('Погасить','repay'):''}`)
     +box('<b>📚 Коллекция</b><br><small>5 разных моделей бренда дают 10 000 ₽</small>'+b.album.map(a=>`<br>${a.brand}: ${Math.min(a.have,5)} из 5 ${a.got?'✅':a.have>=5?btn('Забрать','albumClaim',{brand:a.brand}):''}`).join(''))};
 </script>
 <style>
@@ -752,8 +755,8 @@ const icon=t=>/Перевод/.test(t)?'➤':/ВБ/.test(t)?'🛍️':/Купи�
 const op=h=>`<div class="op"><i>${icon(h.text)}</i><span>${esc(h.text)}<small>${new Date(h.t).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small></span><b class="${h.sum>0?'good':''}">${h.sum>0?'+':''}${rub(h.sum)}</b></div>`;
 screens.bank=()=>{const m=S.me,H=m.history,day=new Date().toDateString(),d=H.filter(h=>new Date(h.t).toDateString()===day).reduce((s,h)=>s+h.sum,0);
   return `${nh('P-Bank')}<div class="gl">Общий баланс<b class="sum">${rub(m.balance)}</b><span class="${d<0?'bad':'good'}">${d>0?'+':''}${rub(d)} сегодня</span></div>
-  <div class="q4"><button class="gl" onclick="$('tto').focus()"><i>➤</i>Перевод</button><button class="gl" data-a="${m.debt?'repay':'loan'}" data-d="{}"><i>💳</i>${m.debt?'Погасить':'Кредит'}</button><button class="gl" data-open="biz"><i>🏪</i>Бизнес</button><button class="gl" data-open="quests"><i>🎁</i>Бонусы</button></div>
-  ${m.debt?`<div class="gl">Долг по кредиту: <b>${rub(m.debt)}</b></div>`:''}
+  <div class="q4"><button class="gl" onclick="$('tto').focus()"><i>➤</i>Перевод</button><button class="gl" data-a="loan" data-d="{}"><i>💳</i>Кредит</button><button class="gl" data-open="biz"><i>🏪</i>Бизнес</button><button class="gl" data-open="quests"><i>🎁</i>Бонусы</button></div>
+  ${m.debt?`<div class="gl">Долг по кредиту: <b>${rub(m.debt)}</b><br>${btn('Погасить','repay')}</div>`:''}
   <div class="gl"><b>Последние операции</b>${H.slice(0,4).map(op).join('')||'<br><small>Пока пусто</small>'}${H.length>4?`<details><summary>Все операции</summary>${H.slice(4).map(op).join('')}</details>`:''}</div>
   <div class="gl"><b>Перевод по коду</b><br>Мой код: <b>${m.code}</b><input id="tto" placeholder="Код получателя"><input id="tsum" inputmode="numeric" placeholder="Сумма, ₽">${btn('Перевести','transfer')}${m.deals<3&&!S.role?'<br><small>Откроется после 3 продаж</small>':''}</div>`};
 if(S)render();

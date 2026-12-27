@@ -297,7 +297,6 @@ const actions = {
     if (u.balance < cost) fail('Не хватает денег на ремонт');
     u.balance -= cost; i.defects = i.defects.filter(k => k !== key); xp(u, 8);
     log(u, `Ремонт ${model(i.model).name}: ${DEFECTS[key].name}`, -cost);
-    return 'Починил';
   },
   repairItem(u, { item }) {
     const i = u.inv.find(x => x.id === item) || fail('Телефон не найден');
@@ -463,9 +462,26 @@ actions.fill = (u, { order, item }) => {
   log(u, `Заказ клиента: ${model(i.model).name}`, price);
   return `Клиент заплатил ${price} ₽`;
 };
-actions.loan = u => {
-  if (u.debt) fail('Сначала погаси текущий кредит');
-  const sum = 50000 * u.level; u.debt = sum; u.balance += sum; log(u, 'Кредит', sum);
+actions.loan = (u, { sum }) => {
+  sum = Number(sum);
+  if (!Number.isSafeInteger(sum) || sum < 100 || sum > 1e9) fail('Сумма от 100 до 1 000 000 000');
+  if ((u.debt || 0) + sum > 1e12) fail('Долг уже слишком большой');
+  u.debt = (u.debt || 0) + sum; u.balance += sum; log(u, 'Кредит', sum);
+};
+// чинит все поломки разом (одного телефона или всех), на что хватает денег
+actions.fixAll = (u, { item }) => {
+  let fixed = 0, left = 0;
+  for (const i of u.inv) {
+    if (item && i.id !== item) continue;
+    for (const key of [...(i.defects || [])]) {
+      const cost = fixCost(model(i.model), key);
+      if (u.balance < cost) { left++; continue; }
+      u.balance -= cost; i.defects = i.defects.filter(k => k !== key); fixed++; xp(u, 8);
+      log(u, `Ремонт ${model(i.model).name}: ${DEFECTS[key].name}`, -cost);
+    }
+  }
+  if (!fixed) fail(left ? 'Не хватает денег на ремонт' : 'Чинить нечего');
+  if (left) return `На часть поломок не хватило денег: ${left}`;
 };
 actions.repay = u => {
   const sum = Math.min(u.balance, u.debt || 0); if (!sum) fail('Нечем гасить');
