@@ -279,6 +279,90 @@ button:active{transform:scale(.93);filter:brightness(1.25)}
 .page-caption{font-size:13px;color:#ddd;margin:0 0 12px 4px;text-shadow:0 1px 5px #000}
 #tabs button{font-size:12px;padding:7px 0 5px}#tabs i{display:block}
 #tabs button.on{background:#6d28d955}
+
+/* ===== Стеклянный рабочий стол ===== */
+#phone.onhome{background:
+ radial-gradient(70% 38% at -8% 84%,#ff2fae 0,#ff2fae66 38%,transparent 70%),
+ radial-gradient(60% 30% at 104% 58%,#19a7ffcc,transparent 70%),
+ radial-gradient(90% 45% at 90% 4%,#2b6bff99,transparent 70%),
+ linear-gradient(165deg,#06144a 0%,#0b2fa0 38%,#0a62d8 62%,#3a1fb0 82%,#14107a 100%)}
+.onhome #screen{display:flex;flex-direction:column;overflow:hidden;padding-bottom:10px}
+.home{flex:1;min-height:0;display:flex;flex-direction:column}
+.home .pages{flex:1;min-height:0}
+.home .page{overflow-y:auto;scrollbar-width:none;padding:8px 14px}
+.home .page .apps{min-height:0;gap:18px 8px}
+.home .app{font:600 13px system-ui;text-shadow:0 1px 4px #0009}
+.home .tile,.dock .tile{width:68px;height:68px;border-radius:19px;position:relative;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 1px 1px #ffffff77,inset 0 -3px 8px #0003,0 8px 16px #00004455;border:1px solid #ffffff2e}
+.tile svg.pic{width:78%;height:78%;fill:none;stroke:none}
+.glass{display:block;width:100%;background:linear-gradient(160deg,#ffffff24,#ffffff0d);border:1px solid #ffffff45;border-radius:24px;color:#fff;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 #ffffff30,0 10px 26px #00003355;margin-bottom:14px;font:14px system-ui;text-align:left}
+.widget{padding:16px 14px 12px}
+.w-top{display:grid;grid-template-columns:1fr 1.25fr;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid #ffffff2e}
+.w-top>div:first-child{border-right:1px solid #ffffff2e}
+.w-time{display:block;font-size:40px;font-weight:700;line-height:1.1}
+.w-money{background:none;border:0;color:#fff;text-align:center;font:13px system-ui}
+.w-money b{display:block;color:#4dfc8b;font-size:27px;white-space:nowrap}
+.w-day{margin-top:6px;background:#7c3aed;border:0;border-radius:12px;color:#fff;font:600 12px system-ui;padding:5px 10px}
+.w-stats{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;padding-top:10px}
+.w-stats span+span{border-left:1px solid #ffffff24}
+.w-stats i{display:block;font-style:normal;font-size:21px}.w-stats b{display:block;font-size:16px;white-space:nowrap}.w-stats small{color:#d7e3ff}
+.level{display:flex;align-items:center;gap:12px;padding:12px 16px}
+.level i{font-style:normal;font-size:30px}.level>span{flex:1;font-weight:700}.level strong{font-size:26px;font-weight:400}
+.bar{display:block;position:relative;height:18px;border-radius:10px;background:#00000066;margin-top:6px;overflow:hidden;font:600 11px/18px system-ui;text-align:center}
+.bar u{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#c084fc,#7c3aed);border-radius:10px}.bar em{position:relative;font-style:normal}
+.banner{display:flex;align-items:center;gap:12px;padding:16px 12px}
+.banner svg.pic{width:66px;height:66px;flex:none}
+.banner>span{flex:1;display:flex;flex-direction:column;gap:3px}.banner b{font-size:18px}.banner small{color:#cddcff}
+.banner em{font-style:normal;font-weight:700;white-space:nowrap;background:linear-gradient(135deg,#7c3aed,#5b21ff);border-radius:14px;padding:10px 12px}
+.banner.gold em{background:#ffc814;color:#161616}.banner.gold{background:linear-gradient(120deg,#4c1d95cc,#3b1a8fcc)}
+.section{font-size:21px;font-weight:700;margin:4px 6px 10px}
+.group{padding:16px 6px 10px;display:grid;grid-template-columns:repeat(3,1fr)}
+.apps.three{grid-template-columns:repeat(3,1fr);margin-bottom:18px}
+.home .three .tile{width:82px;height:82px;border-radius:23px}
+.dock{display:grid;grid-template-columns:repeat(4,1fr);margin:0 14px;padding:12px 6px;border-radius:30px;background:#ffffff26;border:1px solid #ffffff38;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.dock .app .tile{width:62px;height:62px;margin:0 auto}
+.home .pager i.on{background:#fff;box-shadow:none}.home .pager i{background:#ffffff55}
+.head em.mini svg.pic{width:100%;height:100%}
+
+/* ===== Авито ===== */
+#phone.avito{background:linear-gradient(165deg,#dbe7ff,#f7f9ff 22%,#fff);color:#111}
+.avito #screen{padding:0 12px 12px}
+.av-head{display:flex;align-items:center;gap:8px;padding:6px 2px 12px}
+.av-head svg.logo{width:46px;height:46px}.av-head b{flex:1;font-size:36px;font-weight:900;letter-spacing:-1.5px}
+.av-head button{position:relative;background:none;border:0;color:#111;padding:4px}.av-head button svg{width:30px;height:30px}
+.av-head em,#tabs .av-badge{position:absolute;top:-3px;right:-4px;min-width:18px;line-height:18px;border-radius:9px;background:#ef2d42;color:#fff;font:700 11px/18px system-ui;font-style:normal}
+.av-search{display:flex;gap:10px;margin-bottom:12px}
+.av-search input{margin:0;flex:1;background:#ececf3;color:#111;border:1px solid #e0e0ea;border-radius:16px;padding:14px 14px}
+.av-search button{width:54px;border-radius:16px;border:1px solid #e0e0ea;background:#fff;color:#111}.av-search button svg{width:26px;height:26px}
+.av-seg{display:flex;gap:8px;margin-bottom:12px}
+.av-seg button{flex:1;border:0;border-radius:16px;background:#ececf3;color:#111;font:600 14px system-ui;padding:12px 6px;white-space:nowrap}
+.av-seg button.on{background:#0a6cff;color:#fff}
+.avito .chips button{background:#ececf3;color:#333}.avito .chips button.on{background:#111;color:#fff}
+.lot{display:flex;gap:12px;background:#fff;border:1px solid #ececf2;border-radius:18px;box-shadow:0 3px 12px #1d2b5314;margin-bottom:10px;padding:6px;position:relative}
+.lot>.ph{width:40%;max-width:170px;height:auto;min-height:168px;align-self:stretch;border-radius:13px;object-fit:cover!important;background:#f1f1f6}
+.lot-info{flex:1;min-width:0;padding:4px 2px 2px}
+.lot-info h3{font-size:17px;padding-right:30px;line-height:1.2}
+.pill{display:inline-block;background:#e9e9f1;border-radius:9px;font-size:12px;padding:3px 9px;margin:6px 0 2px}
+.lot-price{font-size:21px;font-weight:800;margin-top:3px}
+.lot small{color:#666}.lot small.good{color:#059669}.lot small.bad{color:#dc2626}
+.heart{position:absolute;top:8px;right:8px;background:none;border:0;font-size:28px;line-height:1;color:#111}.heart.on{color:#ef2d42}
+.seller{display:flex;align-items:center;gap:8px;margin-top:8px}
+.seller i{width:34px;height:34px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font:700 16px system-ui}
+.seller span{min-width:0;font-size:13px;line-height:1.3}.seller span b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seller u{color:#f5a300;text-decoration:none}
+.lot-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;flex-wrap:wrap}
+.lot .btn{background:#0a6cff;color:#fff;margin:0;border-radius:12px;padding:10px 16px}.lot .btn.alt{background:#ececf3;color:#111}
+.avito .card{background:#fff;border-color:#ececf2;color:#111}.avito .card small{color:#666}
+.avito #tabs{background:#fff;border-top:1px solid #e8e8ef}
+.avito #tabs button{position:relative;color:#333;font:500 11px system-ui;padding:8px 0 2px}
+.avito #tabs button.on{color:#0a6cff;background:none;font-weight:700}
+.avito #tabs button>span{position:relative;display:inline-block;width:28px;height:28px}
+.avito #tabs svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.avito #tabs button.on svg{fill:#0a6cff22}
+.avito #homebar{display:block;background:#fff;padding:6px 0 8px}.avito #homebar i{background:#111}
+
+.stat-row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #ffffff14}
+.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.gallery .ph{width:100%;height:120px}
+textarea{width:100%;background:#17171f;color:#fff;border:1px solid #34354a;border-radius:12px;padding:11px;font:16px system-ui;margin-top:8px}
+.noanim *,.noanim *::before,.noanim *::after{animation:none!important;transition:none!important}
 </style></head><body>
 <div id="phone">
   <div id="status"><span id="time"></span><span id="day"></span><span>5G 🔋</span></div>
@@ -438,6 +522,7 @@ const screens = {
     const r = S.role, st = S.staff;
     let html = box(`Твоя роль: <b>${S.roles[r] || 'нет'}</b>${r === 'owner' || r === 'tester' ? '<br>' + btn('+100 000 ₽ себе (тест)', 'testMoney') : ''}`);
     if (!st) return html;
+    if (st.tickets?.length) html += box('<b>Обращения игроков</b>' + st.tickets.map(t => `<div class="stat-row"><span><small>${esc(t.name)} · ID ${esc(t.id)}</small><br>${esc(t.text)}</span></div>`).join(''));
     html += box(`<b>Фото телефона</b><br><small>Выбери модель, потом картинку из галереи</small><select id="pm">${S.catalog.map(m => `<option value="${m.id}" ${m.id === pid ? 'selected' : ''}>${m.photo ? '✅' : '▫️'} ${m.brand} ${m.name}</option>`).join('')}</select><input type="file" id="pf" accept="image/*">`);
     html += `<input id="pq" placeholder="Найти игрока по имени или ID" value="${esc(pfind)}"><div id="players">${players()}</div>`;
     return html + (st.log.length ? box('<b>Журнал</b>' + st.log.map(x => `<br><small>${esc(x.who)}: ${esc(x.text)}</small>`).join('')) : '');
@@ -456,6 +541,149 @@ const screens = {
   me: () => `<div class="bigava"><div class="ava">🕶️</div><div class="who"><b>${esc(S.me.name)}</b>Уровень ${S.me.level}<br>${S.me.xp} XP<br>${S.myRating ? '★ ' + S.myRating : 'Рейтинга пока нет'}</div></div>` + box(`<small>Баланс</small><h1>${rub(S.me.balance)}</h1>`) +
     `<div class="stats">${box(`<small>Прибыль</small><br><b>${rub(S.me.profit)}</b>`)}${box(`<small>Продано</small><br><b>${S.me.deals} шт.</b>`)}</div><div class="rows">${[['top', 'Рейтинг игроков'], ['mine', 'Мои телефоны'], ['ads', 'Мои объявления'], ['bank', 'История операций']].map(([k, n]) => `<button data-open="${k}">${svg(k)}${n}<span>›</span></button>`).join('')}</div>` + box(`<small>Telegram ID: <b>${S.me.id}</b></small>`),
 };
+
+// ===== Значки (свои рисунки) =====
+const W = '#fff', Y = '#ffc938', O = '#f59e0b', B = '#2f7bff';
+const S_ = (d, c = W, w = 6) => `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+const F_ = (d, c = W) => `<path d="${d}" fill="${c}"/>`;
+const R_ = (x, y, w, h, c = W, r = 3) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`;
+const C_ = (x, y, r, c = W) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+const shopArt = R_(12, 28, 40, 26, W, 3) + R_(17, 34, 12, 11, B, 2) + R_(35, 34, 11, 20, B, 2) + F_('M12 10h40l6 16H6z', W) + F_('M18 10h9l-1 16h-12zM37 10h9l4 16h-12z', '#ef4453') + [12, 25, 38, 51].map(x => C_(x, 26, 6.4, x % 2 ? '#ef4453' : W)).join('');
+const ART = {
+  market: R_(19, 7, 27, 50, '#10b981', 7) + R_(23, 13, 19, 34, W, 3) + C_(32.5, 52, 2.4) + F_('M27 30l8-8h8v8l-8 8z', '#2563eb') + C_(39, 26, 2),
+  wb: shopArt, chain: shopArt,
+  bank: F_('M32 7l25 13v5H7v-5z') + [12, 24, 35, 47].map(x => R_(x, 28, 6, 19, W, 1.5)).join('') + R_(9, 49, 46, 5) + R_(6, 55, 52, 4) + C_(32, 18, 3, '#4f46e5'),
+  buyback: F_('M23 18l-5-9h28l-5 9z', Y) + F_('M23 20h18c10 8 15 18 15 25 0 8-7 12-24 12S8 53 8 45c0-7 5-17 15-25z', Y) + `<text x="32" y="48" font-size="24" font-weight="900" text-anchor="middle" fill="#7a4b00">₽</text>`,
+  repair: S_('M17 47L44 20', W, 8) + S_('M46 9a10 10 0 1010 10l-7 3-6-6z', W, 4) + S_('M18 17l29 29', '#cfd8ff', 6) + F_('M10 9l11 3 1 7-4 4-7-1-3-11z') + C_(17, 47, 7) + C_(17, 47, 2.6, '#3730a3') + C_(48, 47, 6),
+  exchange: R_(10, 38, 11, 18, O) + R_(26, 30, 11, 26, Y) + R_(42, 20, 11, 36, O) + S_('M9 29c16-2 29-8 42-21M39 8h13v13', Y, 5),
+  biz: R_(10, 40, 9, 16, W) + R_(23, 33, 9, 23, W) + R_(36, 26, 9, 30, W) + S_('M9 29l14-9 9 5 20-17M40 7h12v12', '#7ff0ff', 4.5),
+  orders: R_(13, 11, 38, 47, W, 5) + R_(23, 6, 18, 10, '#cfe0ff', 4) + S_('M21 35l8 8 15-17', '#16a34a', 6),
+  warehouse: F_('M32 7l24 11-24 11L8 18z', '#ffd27a') + F_('M8 18l24 11v28L8 45z', '#f0a63a') + F_('M56 18L32 29v28l24-12z', '#d9861f') + F_('M20 12.500l24 11v9l-6-3v-8.500L14 15.2z', '#fff3'),
+  reports: F_('M15 6h25l11 11v41H15z') + F_('M40 6l11 11H40z', '#bcd2ff') + S_('M22 22h14M22 29h20', B, 3.5) + R_(22, 42, 5, 10, B, 1) + R_(30, 36, 5, 16, B, 1) + R_(38, 45, 5, 7, B, 1),
+  me: C_(32, 22, 13) + F_('M9 56c0-14 10-19 23-19s23 5 23 19z'),
+  chats: F_('M8 17c0-5 4-8 9-8h30c5 0 9 3 9 8v20c0 5-4 8-9 8H28L14 57l2-12c-5-1-8-4-8-8z') + [21, 32, 43].map(x => C_(x, 27, 4, B)).join(''),
+  settings: `<circle cx="32" cy="32" r="21" fill="none" stroke="#e5e7f5" stroke-width="7" stroke-dasharray="5 3.250"/>` + `<circle cx="32" cy="32" r="16" fill="none" stroke="#e5e7f5" stroke-width="5"/>` + S_('M32 32V17M32 32l13 8M32 32l-13 8', '#e5e7f5', 4) + C_(32, 32, 5),
+  map: F_('M5 14l17-6 20 6 17-6v42l-17 6-20-6-17 6z', '#e9f7e8') + S_('M7 46c15-4 22-14 50-20', '#ffd24a', 5) + S_('M22 9v46', '#8fd3ff', 4) + F_('M36 7c-9 0-15 7-15 15 0 11 15 25 15 25s15-14 15-25c0-8-6-15-15-15z', '#ef3b46') + C_(36, 22, 6),
+  awards: F_('M18 8h28v14c0 10-6 17-14 17s-14-7-14-17z', Y) + S_('M18 14H9c0 10 4 14 11 15M46 14h9c0 10-4 14-11 15', Y, 4) + R_(28, 37, 8, 12, O) + R_(19, 48, 26, 9, Y),
+  auction: S_('M31 27l24 21', '#c4b5fd', 8) + `<g transform="rotate(-42 24 20)">${R_(10, 12, 28, 17, '#ddd6fe', 5)}${R_(15, 12, 4, 17, '#8b5cf6', 0)}${R_(29, 12, 4, 17, '#8b5cf6', 0)}</g>` + R_(7, 47, 30, 7, '#a78bfa') + R_(4, 55, 36, 6, '#ddd6fe'),
+  support: S_('M11 36v-6a21 21 0 0142 0v6', W, 6) + R_(7, 32, 12, 19, '#dbe4ff', 6) + R_(45, 32, 12, 19, '#dbe4ff', 6) + S_('M51 49c0 8-7 9-17 9', W, 4) + R_(25, 54, 12, 8, W, 4),
+  phone: F_('M17 6c3 0 5 1 6 4l4 10c1 3 0 4-2 6l-3 3c4 8 9 13 18 18l3-3c2-2 3-3 6-2l9 4c3 1 4 3 3 6-2 6-7 8-12 7C29 56 9 37 6 17c0-6 5-11 11-11z'),
+  social: `<circle cx="32" cy="32" r="24" fill="none" stroke="#fff" stroke-width="4"/>` + S_('M8 32h48M32 8c-20 16-20 32 0 48M32 8c20 16 20 32 0 48', W, 3.5),
+  gallery: F_('M8 21c0-4 3-6 6-6h8l4-6h12l4 6h8c3 0 6 2 6 6v27c0 4-3 6-6 6H14c-3 0-6-2-6-6z', '#3f4256') + C_(32, 34, 14, '#e8eaf4') + C_(32, 34, 9, '#3f4256') + C_(29, 31, 3, '#9fb4ff') + C_(48, 23, 3, Y),
+};
+const pics = k => `<svg class="pic" viewBox="0 0 64 64">${ART[k]}</svg>`;
+Object.assign(APPS, { wb: ['', '', 'Магазин'], bank: ['', '', 'P-Bank'], mine: ['', '', 'Мои тел.'], chats: ['', '', 'Чаты'], exchange: ['', '', 'Биржа'], orders: ['', '', 'Заказы'], reports: ['', '', 'Отчёты'], biz: ['', '', 'Бизнес'],
+  settings: ['', '', 'Настройки'], map: ['', '', 'Карта'], awards: ['', '', 'Достижения'], support: ['', '', 'Поддержка'], gallery: ['', '', 'Галерея'], social: ['', '', 'Браузер'] });
+Object.assign(COLORS, { market: ['#ffffff', '#e8ecf7'], wb: ['#4b3bb8', '#1d1660'], bank: ['#6a5cff', '#2a1fbf'], buyback: ['#2858e8', '#0b1d8a'], repair: ['#2f4ee0', '#12137a'], exchange: ['#33307a', '#141240'], orders: ['#2f9bff', '#0b4fd6'], warehouse: ['#3b2f8a', '#171142'],
+  biz: ['#2568f0', '#0b2fa8'], reports: ['#2568f0', '#0b2fa8'], me: ['#2f8cff', '#0a3fd6'], chats: ['#2f8cff', '#0a3fd6'], chain: ['#5b46c8', '#221668'], settings: ['#6b7399', '#2b3052'], map: ['#34d399', '#0d9488'], awards: ['#34346e', '#141436'],
+  auction: ['#7c3aed', '#3b1a8f'], support: ['#6366f1', '#312e81'], phone: ['#4ade80', '#12a150'], social: ['#38bdf8', '#1d4ed8'], gallery: ['#f4f5fa', '#c9cddd'] });
+const icon = (k, badge, label = true) => `<button class="app" data-open="${k}" aria-label="${APPS[k][2]}"><div class="tile" style="background:linear-gradient(160deg,${COLORS[k][0]},${COLORS[k][1]})">${ART[k] ? pics(k) : svg(k, SOLID[k])}${badge ? `<em class="badge">${badge}</em>` : ''}</div>${label ? APPS[k][2] : ''}</button>`;
+const myLots = () => S.lots.filter(l => l.mine);
+const offersCount = () => myLots().filter(l => l.offer || l.bid).length;
+const openChats = () => Object.values(S.me.chats).filter(c => !c.closed).length;
+const owned = () => S.me.inv.length + S.me.parcels.length + (S.me.transfers?.length || 0) + myLots().length;
+const margin = () => S.me.revenue ? Math.round(S.me.tradeProfit / S.me.revenue * 100) : 0;
+const dateText = () => { const d = new Date(), t = d.toLocaleDateString('ru', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''); return t[0].toUpperCase() + t.slice(1); };
+const clock = () => new Date().toTimeString().slice(0, 5);
+
+screens.home = () => {
+  const me = S.me, l = me.level, from = (l - 1) ** 2 * 100, to = l ** 2 * 100, offers = offersCount();
+  const stat = (i, v, n, cls = '') => `<span><i>${i}</i><b class="${cls}">${v}</b><small>${n}</small></span>`;
+  const banner = (k, title, text, go, cls = '') => `<button class="glass banner ${cls}" data-open="${k === 'awards' ? 'auction' : k}">${pics(k)}<span>${title ? `<b>${title}</b>` : ''}<small>${text}</small></span><em>${go} ›</em></button>`;
+  const pages = [
+    `<div class="glass widget"><div class="w-top"><div><span class="w-time" id="wclock">${clock()}</span>📅 ${dateText()}<br><button class="w-day" data-open="sleep">День ${me.day} · 🌙 Спать</button></div>
+      <button class="w-money" data-open="bank">Баланс<b>${rub(me.balance)}</b></button></div>
+      <div class="w-stats">${stat('📱', me.deals + owned(), 'Куплено')}${stat('🛒', me.deals, 'Продано')}${stat('🪙', (me.profit > 0 ? '+' : '') + rub(me.profit), 'Прибыль', me.profit >= 0 ? 'good' : 'bad')}${stat('📈', margin() + '%', 'Маржа')}</div></div>
+     <button class="glass level" data-open="me"><i>👑</i><span>Уровень ${l}<span class="bar"><u style="width:${Math.min(100, (me.xp - from) / (to - from) * 100)}%"></u><em>${me.xp} / ${to} XP</em></span></span><strong>›</strong></button>
+     <div class="apps">${['market', 'wb', 'bank', 'buyback', 'repair', 'exchange', 'orders', 'warehouse'].map(k => k === 'market' ? icon(k, offers).replace('>Авито<', '>Avito<') : icon(k)).join('')}</div>`,
+    banner('auction', 'Аукцион', 'Покупай телефоны выгодно!', 'Перейти') +
+    `<div class="section">💼 Бизнес</div><div class="glass group">${['biz', 'warehouse', 'reports'].map(k => icon(k)).join('')}</div>
+     <div class="glass" style="padding:12px"><div class="section">👑 Аукционные возможности</div>${banner('awards', '', '<span style="font:700 16px system-ui;color:#fff">Бери редкие лоты<br><span style="color:#ffd84d">по выгодной цене!</span></span>', 'Открыть', 'gold')}</div>`,
+    `<div class="apps three">${[['me'], ['chats', openChats()], ['chain'], ['settings'], ['map'], ['awards']].map(([k, n]) => icon(k, n)).join('')}</div>` + banner('support', 'Поддержка', 'Мы всегда поможем!', 'Написать'),
+    `<div class="apps">${['mine', 'ads', 'sleep', 'staff', 'transport', 'top', 'music', 'notes', 'crypto', ...(S.role ? ['admin'] : [])].map(k => icon(k, k === 'ads' && offers)).join('')}</div>`,
+  ];
+  return `<div class="home"><div class="pages">${pages.map(p => `<div class="page">${p}</div>`).join('')}</div><div class="pager">${pages.map((_, i) => `<i class="${i === homePage ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="dock">${icon('phone', 0, false)}${icon('social', 0, false)}${icon('chats', openChats(), false)}${icon('gallery', 0, false)}</div></div>`;
+};
+setInterval(() => { const c = $('wclock'); if (c) c.textContent = clock(); $('time').textContent = clock(); }, 15000);
+
+// ===== Авито =====
+let mtab = 'buy', showSort = false;
+const line = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const LINE = {
+  bell: 'M6 9a6 6 0 0112 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21a2 2 0 004 0',
+  gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM10 3h4l1 3 3-1 2 4-2 3 2 3-2 4-3-1-1 3h-4l-1-3-3 1-2-4 2-3-2-3 2-4 3 1z',
+  filter: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  feed: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', fav: 'M12 20S3 14 3 8.500A4.500 4.500 0 0112 6a4.500 4.500 0 019 2.500C21 14 12 20 12 20z',
+  add: 'M4 4h16v16H4zM12 8v8M8 12h8', chat: 'M4 12a8 8 0 1116 0 8 8 0 01-8 8H4l2-3a8 8 0 01-2-5z', user: 'M12 11a4 4 0 100-8 4 4 0 000 8zM4 21c0-5 4-7 8-7s8 2 8 7z',
+};
+const condText = c => c.endsWith('ое') ? c + ' состояние' : c;
+const hue = s => [...s].reduce((n, c) => n + c.charCodeAt(0), 0) % 360;
+function lot(i) {
+  const m = M(i.model), fav = (S.me.favs || []).includes(i.fav);
+  return `<div class="lot">${pic(m)}<div class="lot-info"><h3>${m.name}</h3><span class="pill">${condText(i.cond)}</span>${flaws(i)}<div class="lot-price">${rub(i.price)}</div>${diff(i.price, i.ref)}
+    <div class="seller"><i style="background:hsl(${hue(i.seller)} 65% 55%)">${esc(i.seller[0])}</i><span><b>${esc(i.seller)}</b><u>★</u> ${i.stars ?? i.rating ?? '—'}${i.reviews ? ` (${i.reviews})` : ''}</span></div>
+    <div class="lot-foot"><small>📍 ${i.city}${i.km ? ', ' + i.km + ' км' : ''}</small>${i.player ? btn('Купить', 'buyPlayer', { lot: i.id, price: i.price }) + btn(i.myBid ? 'Торг: ' + rub(i.myBid) : 'Торг', 'bid', { lot: i.id }, 'alt') : btn('Написать', 'chatOpen', { model: i.model })}</div></div>
+    <button class="heart ${fav ? 'on' : ''}" data-a="fav" data-d='${JSON.stringify({ key: i.fav })}' aria-label="В избранное">${fav ? '♥' : '♡'}</button></div>`;
+}
+marketList = () => {
+  const items = [
+    ...S.shop.map(o => ({ ...o, fav: 'shop:' + o.model })),
+    ...S.lots.filter(l => !l.mine).map(l => ({ ...l, player: true, fav: 'lot:' + l.id, city: 'Игрок', stars: l.rating })),
+  ].filter(i => (M(i.model).brand + ' ' + M(i.model).name).toLowerCase().includes(query.toLowerCase()) && (mtab !== 'fav' || (S.me.favs || []).includes(i.fav)));
+  const by = { deal: (a, b) => a.price / a.ref - b.price / b.ref, cheap: (a, b) => a.price - b.price, rich: (a, b) => b.price - a.price,
+    fresh: (a, b) => (!!b.player - !!a.player) || (!!b.isNew - !!a.isNew) || M(b.model).year - M(a.model).year, star: (a, b) => (b.stars || 0) - (a.stars || 0) };
+  return items.sort(by[sort]).map(lot).join('') || box(mtab === 'fav' ? 'В избранном пусто. Нажми ♡ на объявлении.' : 'Ничего не найдено. Поспи, появятся новые.');
+};
+const sellList = () => S.me.inv.map(i => `<div class="lot">${pic(M(i.model))}<div class="lot-info"><h3>${M(i.model).name}</h3><span class="pill">${condText(i.cond)}</span>${flaws(i)}<div class="lot-price">${rub(i.value)}</div><small>Купил за ${rub(i.paid)}</small>
+  <div class="lot-foot">${btn('Продать', 'sell', { item: i.id, value: i.value })}${btn('Ремонт', 'goRepair', {}, 'alt')}</div></div></div>`).join('') || box('Продавать нечего. Сначала купи телефон.');
+screens.market = () => {
+  const bell = offersCount();
+  return `<div class="av-head"><svg class="logo" viewBox="0 0 64 64">${ART.market}</svg><b>Avito</b><button data-mtab="ads" aria-label="Предложения">${line(LINE.bell)}${bell ? `<em>${bell}</em>` : ''}</button><button data-open="settings" aria-label="Настройки">${line(LINE.gear)}</button></div>
+   <div class="av-search"><input id="q" placeholder="Поиск на Авито" value="${esc(query)}"><button data-filter aria-label="Сортировка">${line(LINE.filter)}</button></div>
+   <div class="av-seg">${[['buy', 'Купить'], ['sell', 'Продать'], ['ads', 'Мои объявления']].map(([k, n]) => `<button class="${mtab === k ? 'on' : ''}" data-mtab="${k}">${n}</button>`).join('')}</div>` +
+   (showSort && (mtab === 'buy' || mtab === 'fav') ? `<div class="chips">${Object.entries(SORTS).map(([k, n]) => `<button class="${k === sort ? 'on' : ''}" data-sort="${k}">${n}</button>`).join('')}</div>` : '') +
+   (mtab === 'sell' ? sellList() : mtab === 'ads' ? screens.ads() : `<div id="list">${marketList()}</div>`);
+};
+function avitoTabs() {
+  const n = openChats(), tab = (ic, name, attr, on, badge) => `<button class="${on ? 'on' : ''}" ${attr}><span>${line(LINE[ic])}${badge ? `<em class="av-badge">${badge}</em>` : ''}</span><br>${name}</button>`;
+  return tab('feed', 'Лента', 'data-mtab="buy"', mtab === 'buy') + tab('fav', 'Избранное', 'data-mtab="fav"', mtab === 'fav') + tab('add', 'Объявления', 'data-mtab="ads"', mtab === 'ads' || mtab === 'sell') +
+    tab('chat', 'Чаты', 'data-open="chats"', false, n) + tab('user', 'Профиль', 'data-open="me"', false);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-mtab],[data-filter]'); if (!b) return;
+  if (b.dataset.mtab) mtab = b.dataset.mtab; else showSort = !showSort;
+  render(); if (b.dataset.mtab) $('screen').scrollTop = 0;
+});
+
+// ===== Новые приложения =====
+const rows = list => list.map(([a, b]) => `<div class="stat-row"><span>${a}</span><b>${b}</b></div>`).join('');
+screens.exchange = () => box('<b>📈 Биржа цен</b><br><small>Средняя цена нового устройства сегодня и изменение за день. Дешевле взял, дороже продал.</small>') +
+  box(S.prices.map(p => ({ ...p, ch: p.prev ? Math.round((p.price / p.prev - 1) * 1000) / 10 : 0 })).sort((a, b) => b.ch - a.ch).map(p => `<div class="stat-row"><span>${M(p.model).name}</span><span><b>${rub(p.price)}</b> <span class="${p.ch > 0 ? 'good' : p.ch < 0 ? 'bad' : ''}">${p.ch > 0 ? '▲' : p.ch < 0 ? '▼' : '•'} ${Math.abs(p.ch)}%</span></span></div>`).join(''));
+screens.orders = () => {
+  const list = [
+    ...S.me.parcels.map(x => card(M(x.model), '📦 Заказ из магазина<br><small>Придёт после сна</small>', '')),
+    ...(S.me.transfers || []).map(x => card(M(x.model), `🚚 Едет в ${esc(x.destination)}<br><small>Приедет после сна</small>`, '')),
+    ...myLots().filter(l => l.offer || l.bid).map(l => card(M(l.model), `💬 Есть предложение: <b>${rub(l.offer ? l.offer.price : l.bid.price)}</b>`, btn('Открыть объявление', 'goAds'))),
+  ];
+  return list.join('') || box('Заказов нет. Купи что-нибудь в Магазине или выставь телефон на Авито.');
+};
+screens.reports = () => {
+  const inc = S.me.history.filter(h => h.sum > 0).reduce((s, h) => s + h.sum, 0), out = S.me.history.filter(h => h.sum < 0).reduce((s, h) => s - h.sum, 0);
+  return box('<b>Торговля</b>' + rows([['Куплено', S.me.deals + owned()], ['Продано', S.me.deals], ['Выручка', rub(S.me.revenue || 0)], ['Заработано на перепродаже', rub(S.me.tradeProfit || 0)], ['Маржа', margin() + '%'], ['Вся прибыль', rub(S.me.profit)]])) +
+    box('<b>Последние операции</b>' + rows([['Пришло', rub(inc)], ['Потрачено', rub(out)]]));
+};
+screens.settings = () => box(`<b>⚙️ Настройки</b>${rows([['Имя', esc(S.me.name)], ['Telegram ID', S.me.id], ['Код для переводов', S.me.code]])}${btn(document.body.classList.contains('noanim') ? 'Включить анимации' : 'Выключить анимации', 'anim')}`);
+screens.map = () => box('<b>🗺️ Где твой товар</b>' + rows(['Москва', 'Санкт-Петербург', 'Екатеринбург', 'Казань', 'Новосибирск'].map(c => [c, `${S.me.inv.filter(i => i.city === c).length} шт.` + ((S.me.transfers || []).some(x => x.destination === c) ? ' · 🚚' : '')]))) +
+  box(rows([['На складе без города', S.me.inv.filter(i => !i.city).length + ' шт.']]) + btn('Отправить товар', 'goTransport'));
+screens.awards = () => [['Первая продажа', S.me.deals, 1], ['Перекуп', S.me.deals, 10], ['Торговый дом', S.me.deals, 100], ['Первые 100 000 ₽ прибыли', S.me.profit, 1e5], ['Миллионер', S.me.balance, 1e6], ['Свой бизнес', Object.keys(S.me.biz).length, 1], ['Команда из 5 человек', S.me.staff.length, 5], ['Уровень 10', S.me.level, 10]]
+  .map(([n, v, goal]) => box(`<b>${v >= goal ? '🏆' : '🔒'} ${n}</b><span class="bar"><u style="width:${Math.max(0, Math.min(100, v / goal * 100))}%"></u><em>${Math.max(0, Math.min(v, goal)).toLocaleString('ru')} / ${goal.toLocaleString('ru')}</em></span>`)).join('');
+screens.support = () => box('<b>🎧 Поддержка</b><br><small>Опиши, что сломалось или что добавить. Сообщение увидят владелец и админы.</small><textarea id="ticket" rows="4" maxlength="500" placeholder="Твоё сообщение"></textarea>' + btn('Отправить', 'sendTicket'));
+screens.gallery = () => { const list = [...S.me.inv, ...myLots()]; return list.length ? `<div class="gallery">${list.map(i => pic(M(i.model))).join('')}</div>` : box('Здесь будут фото твоих телефонов. Пока их нет.'); };
+screens.notes = () => box(`<b>📝 Заметки</b><textarea id="noteText" rows="8" placeholder="Запиши планы по закупкам...">${esc(store('notes') || '')}</textarea><small>Сохраняются на этом телефоне.</small>`);
+function store(k, v) { try { return v === undefined ? localStorage.getItem('pt_' + k) : localStorage.setItem('pt_' + k, v); } catch { return null; } }
+document.addEventListener('input', e => { if (e.target.id === 'noteText') { store('notes', e.target.value); $('screen').shownHtml = ''; } });
+if (store('noanim') === '1') document.body.classList.add('noanim');
 
 let shown = '', shownBalance = null, enterTimer;
 function animate() {
@@ -490,10 +718,11 @@ function render() {
   $('time').textContent = new Date().toTimeString().slice(0, 5); $('day').textContent = app === 'home' ? '' : rub(S.me.balance);
   $('phone').classList.toggle('onhome', app === 'home');
   $('phone').classList.remove('light');
+  $('phone').classList.toggle('avito', app === 'market');
   $('phone').classList.toggle('wb', app === 'wb');
-  paint($('tabs'), [['phone','Телефон'],['bank','Банк'],['biz','Бизнес']].map(([k,n]) => `<button class="${k === app ? 'on' : ''}" data-open="${k}"><i>${svg(k)}</i>${n}</button>`).join(''));
+  paint($('tabs'), app === 'market' ? avitoTabs() : '');
   $('phone').classList.toggle('inchat', app === 'chat');
-  const changed = paint($('screen'), (app === 'home' || app === 'chat' ? '' : `<div class="head"><button data-open="${app === 'chat' ? 'chats' : 'home'}" aria-label="Назад">‹</button><em class="mini" style="background:linear-gradient(145deg,${COLORS[app][0]},${COLORS[app][1]})">${svg(app)}</em><b>${APPS[app][2]}</b></div>`) + screens[app]());
+  const changed = paint($('screen'), (app === 'home' || app === 'chat' || app === 'market' ? '' : `<div class="head"><button data-open="${app === 'chat' ? 'chats' : 'home'}" aria-label="Назад">‹</button><em class="mini" style="background:linear-gradient(145deg,${COLORS[app][0]},${COLORS[app][1]})">${ART[app] ? pics(app) : svg(app)}</em><b>${APPS[app][2]}</b></div>`) + screens[app]());
   if (changed && app === shown) $('screen').classList.remove('enter'); // обновление того же экрана не переигрываем
   const msgs = document.querySelector('.tg .msgs'); if (msgs) msgs.scrollTop = msgs.scrollHeight;
   const pages = document.querySelector('.pages');
@@ -512,7 +741,7 @@ document.addEventListener('pointerdown', e => { dragX = e.pointerType === 'mouse
 document.addEventListener('pointerup', e => { const box = document.querySelector('.pages'); if (dragX !== null && box && Math.abs(e.clientX - dragX) > 50) box.scrollBy({ left: (e.clientX < dragX ? 1 : -1) * box.clientWidth, behavior: 'smooth' }); dragX = null; });
 tg?.disableVerticalSwipes?.();
 tg?.BackButton?.onClick(() => open('home'));
-document.addEventListener('input', e => { if (['q', 'wq', 'pq'].includes(e.target.id)) $('screen').shownHtml = '';
+document.addEventListener('input', e => { if (['q', 'wq', 'pq', 'ticket'].includes(e.target.id)) $('screen').shownHtml = '';
   if (e.target.id === 'wq') { query = e.target.value; $('wlist').innerHTML = wbList(); }
   if (e.target.id === 'q') { query = e.target.value; $('list').innerHTML = marketList(); } });
 document.addEventListener('submit', async e => {
@@ -537,6 +766,11 @@ document.addEventListener('click', async e => {
   else if (a === 'transfer') api('transfer', { to: $('tto').value, sum: $('tsum').value });
   else if (a === 'money') { const sum = await dialog('Сколько добавить? С минусом, чтобы забрать', ''); if (sum) api('money', { id: d.id, sum }); }
   else if (a === 'sleep') nap();
+  else if (a === 'goRepair') open('repair');
+  else if (a === 'goAds') open('ads');
+  else if (a === 'goTransport') open('transport');
+  else if (a === 'anim') { store('noanim', document.body.classList.toggle('noanim') ? '1' : '0'); render(); }
+  else if (a === 'sendTicket') { const text = $('ticket').value.trim(); if (text) { await api(a, { text }); $('screen').shownHtml = ''; render(); } }
   else api(a, d);
 });
 // Веки закрываются, проходит ночь, глаза открываются

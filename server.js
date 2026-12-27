@@ -36,6 +36,8 @@ const market = (m, cond, day = 1) => {
   const h = crypto.createHash('md5').update(m.id + ':' + day).digest()[0];
   return Math.round(m.price * CONDITIONS[cond] * (0.92 + h / 255 * 0.16) / 100) * 100;
 };
+const CITIES = ['Москва', 'Санкт-Петербург', 'Екатеринбург', 'Казань', 'Новосибирск'];
+const SELLERS = ['DreamTech', 'TechMarket', 'Артём', 'МобиДом', 'Даша', 'Гаджет Плюс', 'Руслан', 'Марина', 'Телефоныч', 'Игорь', 'Алина', 'SmartPoint'];
 function shopOffers(u) {
   const names = Object.keys(CONDITIONS), h = x => crypto.createHash('md5').update(x + ':' + u.day).digest();
   return onSale().filter(m => !u.bought.includes(m.id)).map(m => {
@@ -43,7 +45,8 @@ function shopOffers(u) {
     const k = 0.82 + d[1] / 255 * 0.36; // продавцы просят по-разному: бывают выгодные
     const defects = breakage(`${m.id}:${u.day}`, cond, m);
     const ref = worth({ model: m.id, cond, defects }, u.day), price = Math.round(ref * k / 100) * 100;
-    return { model: m.id, cond, defects, price, ref, isNew: d[2] < 50 };
+    const seller = SELLERS[d[3] % SELLERS.length], city = CITIES[d[4] % CITIES.length];
+    return { model: m.id, cond, defects, price, ref, isNew: d[2] < 50, seller, city, stars: (4 + d[5] % 11 / 10).toFixed(1), reviews: 5 + d[6] + d[7] % 90, km: (5 + d[8] % 90) / 10 };
   });
 }
 
@@ -133,11 +136,24 @@ function tick() {
 function closeSale(lot, price) {
   const seller = db.users[lot.seller], profit = price - lot.item.paid;
   seller.balance += price; seller.deals++; seller.profit += profit; xp(seller, 20);
+  seller.revenue = (seller.revenue || 0) + price; seller.tradeProfit = (seller.tradeProfit || 0) + profit;
   log(seller, `Продал ${model(lot.item.model).name}`, price);
   db.lots.splice(db.lots.indexOf(lot), 1);
 }
 
 const actions = {
+  fav(u, { key }) {
+    key = String(key || ''); if (!/^(shop|lot):[a-z0-9-]{1,80}$/.test(key)) fail('Нет такого объявления');
+    u.favs ??= [];
+    u.favs = u.favs.includes(key) ? u.favs.filter(k => k !== key) : [key, ...u.favs].slice(0, 100);
+  },
+  sendTicket(u, { text }) {
+    text = String(text || '').trim().slice(0, 500);
+    if (!text) fail('Напиши сообщение');
+    if (Date.now() - (u.ticketAt || 0) < 60000) fail('Подожди минуту перед следующим сообщением');
+    u.ticketAt = Date.now(); (db.tickets ??= []).unshift({ t: Date.now(), id: u.id, name: u.name, text }); db.tickets.length = Math.min(db.tickets.length, 100);
+    return 'Сообщение отправлено';
+  },
   buyShop(u, { model: id }) {
     const o = shopOffers(u).find(x => x.model === id) || fail('Нет такого товара');
     if (u.inv.length + u.parcels.length + u.transfers.length >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
@@ -405,11 +421,13 @@ function state(u) {
     staff: role && role !== 'tester' ? {
       players: Object.values(db.users).map(p => ({ id: p.id, name: p.name, balance: p.balance, role: roleOf(p) })),
       log: role === 'junior' ? [] : (db.adminLog || []).slice(0, 30),
+      tickets: role === 'junior' ? [] : (db.tickets || []).slice(0, 30),
     } : null,
     me: { ...u, chats: Object.fromEntries(Object.entries(u.chats).map(([k, { limit, ...c }]) => [k, c])), haggle: undefined, pending: undefined, warehouseCost: 50000 + Math.floor((u.warehouseCap - 10) / 10) * 35000, staffCount:u.staff.length, inv: u.inv.map(i => ({ ...i, value: worth(i, u.day), fixes: (i.defects || []).map(k => ({ key: k, cost: fixCost(model(i.model), k) })) })) },
     buyback:specialOffers(u,'buyback'), auctions:specialOffers(u,'auction'), storePrice:250000+u.stores.length*175000, shop: shopOffers(u), wb: onSale().map(m => ({ model: m.id, price: wbPrice(m, u.day) })), myRating: rating(u),
     lots: db.lots.map(l => ({ id: l.id, price: l.price, model: l.item.model, cond: l.item.cond,
       mine: l.seller === u.id, seller: db.users[l.seller].name, rating: rating(db.users[l.seller]), ref: worth(l.item, u.day), defects: l.item.defects || [], bid: l.seller === u.id && l.bid ? { price: l.bid.price, name: db.users[l.bid.by]?.name } : null, myBid: l.bid?.by === u.id ? l.bid.price : null, offer: l.seller === u.id && l.offer ? { type: l.offer.type, price: l.offer.price } : null })),
+    prices: onSale().map(m => ({ model: m.id, price: market(m, 'Новый', u.day), prev: u.day > 1 ? market(m, 'Новый', u.day - 1) : 0 })),
     top: Object.values(db.users).sort((a, b) => b.profit - a.profit).slice(0, 20).map(x => ({ name: x.name, profit: x.profit })),
     catalog: catalog.map(m => ({ ...m, photo: fs.statSync(path.join(IMG, m.id + '.jpg'), { throwIfNoEntry: false })?.mtimeMs | 0 })),
   };
