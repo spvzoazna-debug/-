@@ -222,7 +222,7 @@ button:active{transform:scale(.93);filter:brightness(1.25)}
 @keyframes fade{from{opacity:0}}
 .moonbig{animation:float 3s ease-in-out infinite}@keyframes float{50%{transform:translateY(-14px) rotate(-8deg)}}
 .ava{animation:glow 2.5s ease-in-out infinite}@keyframes glow{50%{box-shadow:0 0 28px #e879f9}}
-.xp i{animation:fill .8s ease both;transform-origin:left}@keyframes fill{from{transform:scaleX(0)}}
+.enter .xp i{animation:fill .8s ease both;transform-origin:left}@keyframes fill{from{transform:scaleX(0)}}
 .wallet.gain,.head.gain{animation:gain .9s}.wallet.loss,.head.loss{animation:loss .9s}
 @keyframes gain{30%{transform:scale(1.05);box-shadow:0 0 24px #4ade80;border-color:#4ade80}}
 @keyframes loss{30%{transform:scale(.97);box-shadow:0 0 24px #f87171;border-color:#f87171}}
@@ -371,7 +371,7 @@ async function say(text) {
   if (cur === key && app === 'chat') { bubble('dots new', '<s></s><s></s><s></s>'); if (status) status.textContent = 'печатает…'; }
   await pause(700 + Math.random() * 900);
   await api('chatSend', { key, text });
-  typing = false; if (document.querySelector('.tg .dots, .tg p.me.new')) render(); // убрать пузыри, если отправка не прошла
+  typing = false; if (document.querySelector('.tg .dots, .tg p.me.new')) { $('screen').shownHtml = ''; render(); } // убрать пузыри, если отправка не прошла
 }
 const screens = {
   chats: () => Object.entries(S.me.chats).sort((a, b) => b[1].at - a[1].at).map(([k, c]) => `<button class="row" data-a="openChat" data-d='${JSON.stringify({ key: k })}'><i>${esc(c.name[0])}</i><span><b>${esc(c.name)} · ${M(c.model).name}</b><small>${esc(c.msgs.at(-1).text)}</small></span></button>`).join('') || box('Чатов пока нет. Нажми «Написать» под объявлением в Авито.'),
@@ -454,14 +454,21 @@ function animate() {
   }
   shownBalance = S.me.balance;
 }
+// меняем страницу, только если она правда изменилась, иначе анимации проигрываются повторно
+function paint(el, html) {
+  const key = html.replace(/ new(?=")/g, '');
+  if (el.shownHtml === key) return false;
+  el.shownHtml = key; el.innerHTML = html; return true;
+}
 function render() {
   $('time').textContent = new Date().toTimeString().slice(0, 5); $('day').textContent = app === 'home' ? '' : rub(S.me.balance);
   $('phone').classList.toggle('onhome', app === 'home');
   $('phone').classList.remove('light');
   $('phone').classList.toggle('wb', app === 'wb');
-  $('tabs').innerHTML = [['home','Главная'],['market','Каталог'],['biz','Бизнесы'],['me','Профиль']].map(([k,n]) => `<button class="${k === app ? 'on' : ''}" data-open="${k}"><i>${svg(k)}</i>${n}</button>`).join('');
+  paint($('tabs'), [['home','Главная'],['market','Каталог'],['biz','Бизнесы'],['me','Профиль']].map(([k,n]) => `<button class="${k === app ? 'on' : ''}" data-open="${k}"><i>${svg(k)}</i>${n}</button>`).join(''));
   $('phone').classList.toggle('inchat', app === 'chat');
-  $('screen').innerHTML = (app === 'home' || app === 'chat' ? '' : `<div class="head"><button data-open="${app === 'chat' ? 'chats' : 'home'}" aria-label="Назад">‹</button><em class="mini" style="background:linear-gradient(145deg,${COLORS[app][0]},${COLORS[app][1]})">${svg(app)}</em><b>${APPS[app][2]}</b></div>`) + screens[app]();
+  const changed = paint($('screen'), (app === 'home' || app === 'chat' ? '' : `<div class="head"><button data-open="${app === 'chat' ? 'chats' : 'home'}" aria-label="Назад">‹</button><em class="mini" style="background:linear-gradient(145deg,${COLORS[app][0]},${COLORS[app][1]})">${svg(app)}</em><b>${APPS[app][2]}</b></div>`) + screens[app]());
+  if (changed && app === shown) $('screen').classList.remove('enter'); // обновление того же экрана не переигрываем
   const msgs = document.querySelector('.tg .msgs'); if (msgs) msgs.scrollTop = msgs.scrollHeight;
   const pages = document.querySelector('.pages');
   if (pages) {
@@ -479,7 +486,8 @@ document.addEventListener('pointerdown', e => { dragX = e.pointerType === 'mouse
 document.addEventListener('pointerup', e => { const box = document.querySelector('.pages'); if (dragX !== null && box && Math.abs(e.clientX - dragX) > 50) box.scrollBy({ left: (e.clientX < dragX ? 1 : -1) * box.clientWidth, behavior: 'smooth' }); dragX = null; });
 tg?.disableVerticalSwipes?.();
 tg?.BackButton?.onClick(() => open('home'));
-document.addEventListener('input', e => { if (e.target.id === 'wq') { query = e.target.value; $('wlist').innerHTML = wbList(); }
+document.addEventListener('input', e => { if (['q', 'wq', 'pq'].includes(e.target.id)) $('screen').shownHtml = '';
+  if (e.target.id === 'wq') { query = e.target.value; $('wlist').innerHTML = wbList(); }
   if (e.target.id === 'q') { query = e.target.value; $('list').innerHTML = marketList(); } });
 document.addEventListener('submit', async e => {
   e.preventDefault(); if (e.target.id !== 'send') return;
