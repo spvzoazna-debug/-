@@ -227,6 +227,51 @@ button:active{transform:scale(.93);filter:brightness(1.25)}
 @keyframes gain{30%{transform:scale(1.05);box-shadow:0 0 24px #4ade80;border-color:#4ade80}}
 @keyframes loss{30%{transform:scale(.97);box-shadow:0 0 24px #f87171;border-color:#f87171}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}}
+
+/* Надёжные микровзаимодействия и переходы */
+#screen{transform:translateZ(0);backface-visibility:hidden;overscroll-behavior:contain}
+#screen.enter{animation:screenIn .24s cubic-bezier(.2,.7,.25,1) both}
+@keyframes screenIn{from{opacity:.72}to{opacity:1}}
+.enter .wallet,.enter .hero,.enter .balance,.enter .moonbox{animation:up .38s cubic-bezier(.2,.7,.25,1) both}
+.enter .stats>*{animation:up .32s ease both}
+.enter .stats>:nth-child(2){animation-delay:.06s}
+.enter .stats>:nth-child(3){animation-delay:.12s}
+.enter .stats>:nth-child(4){animation-delay:.18s}
+.app,.tile,.btn,.card,.rows button,#tabs button,.pager i{ -webkit-tap-highlight-color:transparent }
+.app{touch-action:manipulation;user-select:none}
+.app .tile{will-change:transform,filter;transition:transform .18s cubic-bezier(.2,.8,.2,1),filter .18s,box-shadow .18s}
+@media (hover:hover) and (pointer:fine){
+ .app:hover .tile{transform:translateY(-3px);filter:brightness(1.13);box-shadow:0 10px 24px #0006,0 0 18px #a855f766}
+ .card:hover{border-color:#8b5cf6}
+ .btn:hover{filter:brightness(1.12)}
+}
+.app:active .tile{transform:scale(.91);filter:brightness(1.2)}
+.btn{touch-action:manipulation;transition:transform .16s ease,filter .16s ease,box-shadow .16s ease}
+.btn:active{transform:scale(.96)}
+.card{transition:border-color .18s ease,background .18s ease}
+.rows button{transition:transform .16s ease,border-color .16s ease,background .16s ease}
+.rows button:active{transform:scale(.985);background:#21143b}
+#tabs button{transition:color .18s ease,background .18s ease}
+#tabs button:active{transform:scale(.95)}
+.pager i{transition:transform .2s ease,background .2s ease,box-shadow .2s ease}
+.pager i.on{transform:scale(1.22)}
+.pages{-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+#modal{backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+#modal[style*="flex"]{animation:veilIn .18s ease both}
+#modal[style*="flex"]>div{animation:modalIn .24s cubic-bezier(.18,.85,.25,1.2) both}
+@keyframes veilIn{from{opacity:0}to{opacity:1}}
+@keyframes modalIn{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+.wallet.gain,.head.gain{animation:moneyGain .55s ease}
+.wallet.loss,.head.loss{animation:moneyLoss .55s ease}
+@keyframes moneyGain{35%{transform:scale(1.025);box-shadow:0 0 22px #4ade8066;border-color:#4ade80}}
+@keyframes moneyLoss{35%{transform:scale(.985);box-shadow:0 0 22px #f8717166;border-color:#f87171}}
+.ph{transition:transform .22s ease,filter .22s ease}
+.card:active .ph{transform:scale(.985)}
+#eyes .lid{will-change:transform}
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}
+}
+
 </style></head><body>
 <div id="phone">
   <div id="status"><span id="time"></span><span id="day"></span><span>5G 🔋</span></div>
@@ -389,13 +434,23 @@ const screens = {
 let shown = '', shownBalance = null, enterTimer;
 function animate() {
   if (app !== shown) {
-    shown = app; const box = $('screen');
-    box.classList.remove('enter'); box.offsetWidth; box.classList.add('enter');
-    clearTimeout(enterTimer); enterTimer = setTimeout(() => box.classList.remove('enter'), 900);
+    shown = app;
+    const screen = $('screen');
+    screen.classList.remove('enter');
+    void screen.offsetWidth; // перезапуск CSS-анимации после каждой смены раздела
+    screen.classList.add('enter');
+    clearTimeout(enterTimer);
+    enterTimer = setTimeout(() => screen.classList.remove('enter'), 1000);
   }
-  if (shownBalance !== null && shownBalance !== S.me.balance) { // деньги изменились
+  if (shownBalance !== null && shownBalance !== S.me.balance) {
     const el = document.querySelector('.wallet') || document.querySelector('.head');
-    el?.classList.add(S.me.balance > shownBalance ? 'gain' : 'loss');
+    if (el) {
+      const cls = S.me.balance > shownBalance ? 'gain' : 'loss';
+      el.classList.remove('gain', 'loss');
+      void el.offsetWidth; // позволяет повторно проиграть анимацию при быстрых операциях
+      el.classList.add(cls);
+      el.addEventListener('animationend', () => el.classList.remove(cls), { once: true });
+    }
   }
   shownBalance = S.me.balance;
 }
