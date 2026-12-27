@@ -710,4 +710,53 @@ screens.quests=()=>{const b=S.board,d=S.me.debt||0;
     +box(`<b>🏦 Кредит</b><br><small>${d?'Долг: '+rub(d):'Доступно: '+rub(b.loan)}. Проценты: 3% за каждый сон.</small><br>${d?btn('Погасить','repay'):btn('Взять','loan')}`)
     +box('<b>📚 Коллекция</b><br><small>5 разных моделей бренда дают 10 000 ₽</small>'+b.album.map(a=>`<br>${a.brand}: ${Math.min(a.have,5)} из 5 ${a.got?'✅':a.have>=5?btn('Забрать','albumClaim',{brand:a.brand}):''}`).join(''))};
 </script>
+<style>
+.app .tile{background:linear-gradient(145deg,#ffffff55,#ffffff12),color-mix(in srgb,var(--c,#6a5cff) 40%,transparent)!important;border:1px solid #ffffff77!important;box-shadow:inset 0 1px 0 #ffffff88,0 6px 16px #0004;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#phone:is([data-app=market],[data-app=wb],[data-app=bank]) #screen>.head{display:none}
+#phone[data-app=market] #screen{background:#f5f7fd;color:#111;padding:0 10px 14px}
+.nh{display:flex;align-items:center;gap:10px;padding:12px 2px;font:800 28px system-ui}.nh button{background:none;border:0;color:inherit;font-size:30px}
+#screen .av input{background:#e9ebf4;color:#111;border:0;border-radius:16px}
+.av .tb{display:flex;gap:8px;margin-bottom:10px}.av .tb button{flex:1;border:0;border-radius:16px;padding:11px 4px;background:#e9e9f3;color:#111;font:600 13px system-ui}.av .tb .on{background:#0a6cff;color:#fff}
+.av .chips button{color:#111;background:#e9e9f3}.av .chips .on{background:#0a6cff;color:#fff}
+.it{display:flex;gap:10px;background:#fff;border-radius:18px;padding:6px;margin-bottom:10px;box-shadow:0 2px 10px #0001}
+.it .ph{width:40%;height:175px;object-fit:cover;border-radius:13px;flex:none;margin:0}.it>div{flex:1;min-width:0;position:relative}.it b{display:block;padding-right:26px}.it .pr{font-size:20px;margin:5px 0}
+.it .st{display:inline-block;background:#e9e9f1;border-radius:9px;padding:3px 8px;font-size:11px;margin-top:4px}.it .btn{background:#0a6cff;color:#fff}.it .alt{background:#e9e9f3;color:#111}
+.it .h{position:absolute;right:4px;top:2px;font-size:24px;cursor:pointer}
+.wb .wbtop{padding-bottom:14px}.wb .grid .card{display:flex;flex-direction:column;border-radius:18px;padding:8px}.wb .grid .ph{width:100%;object-fit:contain}
+#phone[data-app=bank] #screen{color:#fff}
+.gl{background:linear-gradient(135deg,#6a3cff66,#1530b066);border:1px solid #9fb8ff77;border-radius:22px;padding:14px;margin-bottom:12px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.sum{display:block;font:800 34px system-ui;margin:4px 0}
+.q4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}.q4 button{color:#fff;font:600 11px system-ui;margin:0;padding:12px 2px}.q4 i{display:block;font:normal 26px system-ui}
+.op{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #ffffff22}.op i{width:34px;height:34px;border-radius:50%;background:#7a35e0;display:flex;align-items:center;justify-content:center;font-style:normal}.op span{flex:1;min-width:0;font-size:13px}.op small{display:block;opacity:.7}
+</style>
+<script>
+{
+const nh=t=>`<div class="nh"><button data-open="home" aria-label="Назад">‹</button>${t}</div>`;
+let liked=new Set((store('avfav')||'').split(',').filter(Boolean));
+const r0=render; render=()=>{$('phone').dataset.app=app;r0()};
+document.addEventListener('click',e=>{const h=e.target.closest('[data-like]');if(!h)return;const k=h.dataset.like;liked.delete(k)||liked.add(k);store('avfav',[...liked]);render()});
+
+marketList=()=>{
+  const items=[...S.shop.map(o=>({...o,seller:'Частное лицо',a:'buyShop',d:{model:o.model}})),
+    ...S.lots.filter(l=>!l.mine).map(l=>({...l,a:'buyPlayer',d:{lot:l.id,price:l.price},player:true}))]
+    .filter(i=>(M(i.model).brand+' '+M(i.model).name).toLowerCase().includes(query.toLowerCase()));
+  const by={deal:(a,b)=>a.price/a.ref-b.price/b.ref,cheap:(a,b)=>a.price-b.price,rich:(a,b)=>b.price-a.price,
+    fresh:(a,b)=>(!!b.player-!!a.player)||(!!b.isNew-!!a.isNew)||M(b.model).year-M(a.model).year,star:(a,b)=>(b.rating||0)-(a.rating||0)};
+  return items.sort(by[sort]).map(i=>{const m=M(i.model),k=i.player?i.id:i.model;return `<div class="it">${pic(m,'avito')}<div><i class="h" data-like="${k}">${liked.has(k)?'♥':'♡'}</i><b>${m.name}</b><span class="st">${i.cond}</span>${flaws(i)}<b class="pr">${rub(i.price)}</b>${diff(i.price,i.ref)}<br><small>👤 ${esc(i.seller)}${i.rating?' ★ '+i.rating:''}</small><br>${btn('Купить',i.a,i.d)}${i.player?btn('Торг','bid',{lot:i.id},'alt'):btn('Написать','chatOpen',{model:i.model},'alt')}${i.myBid?`<br><small>Ты предложил ${rub(i.myBid)}</small>`:''}</div></div>`}).join('')||box('Ничего не найдено. Поспи, появятся новые.');
+};
+screens.market=()=>`<div class="av">${nh('Авито')}<input id="q" placeholder="Поиск на Авито" value="${esc(query)}"><div class="tb"><button class="on">Купить</button><button data-open="mine">Продать</button><button data-open="ads">Мои объявления</button></div><div class="chips">${Object.entries(SORTS).map(([k,n])=>`<button class="${k===sort?'on':''}" data-sort="${k}">${n}</button>`).join('')}</div>${S.me.canRate.map(r=>box(`Оцени продавца <b>${esc(r.name)}</b><br>${[1,2,3,4,5].map(n=>btn(n+'★','rate',{code:r.code,stars:n},'alt')).join('')}`)).join('')}<div id="list">${marketList()}</div></div>`;
+
+const wb1=screens.wb; screens.wb=()=>wb1().replace('<div class="wbtop">','<div class="wbtop">'+nh('ВБ'));
+
+const icon=t=>/Перевод/.test(t)?'➤':/ВБ/.test(t)?'🛍️':/Купил|Сторг/.test(t)?'📱':/Продал/.test(t)?'✅':'₽';
+const op=h=>`<div class="op"><i>${icon(h.text)}</i><span>${esc(h.text)}<small>${new Date(h.t).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small></span><b class="${h.sum>0?'good':''}">${h.sum>0?'+':''}${rub(h.sum)}</b></div>`;
+screens.bank=()=>{const m=S.me,H=m.history,day=new Date().toDateString(),d=H.filter(h=>new Date(h.t).toDateString()===day).reduce((s,h)=>s+h.sum,0);
+  return `${nh('P-Bank')}<div class="gl">Общий баланс<b class="sum">${rub(m.balance)}</b><span class="${d<0?'bad':'good'}">${d>0?'+':''}${rub(d)} сегодня</span></div>
+  <div class="q4"><button class="gl" onclick="$('tto').focus()"><i>➤</i>Перевод</button><button class="gl" data-a="${m.debt?'repay':'loan'}" data-d="{}"><i>💳</i>${m.debt?'Погасить':'Кредит'}</button><button class="gl" data-open="biz"><i>🏪</i>Бизнес</button><button class="gl" data-open="quests"><i>🎁</i>Бонусы</button></div>
+  ${m.debt?`<div class="gl">Долг по кредиту: <b>${rub(m.debt)}</b></div>`:''}
+  <div class="gl"><b>Последние операции</b>${H.slice(0,4).map(op).join('')||'<br><small>Пока пусто</small>'}${H.length>4?`<details><summary>Все операции</summary>${H.slice(4).map(op).join('')}</details>`:''}</div>
+  <div class="gl"><b>Перевод по коду</b><br>Мой код: <b>${m.code}</b><input id="tto" placeholder="Код получателя"><input id="tsum" inputmode="numeric" placeholder="Сумма, ₽">${btn('Перевести','transfer')}${m.deals<3&&!S.role?'<br><small>Откроется после 3 продаж</small>':''}</div>`};
+if(S)render();
+}
+</script>
 </body></html>
