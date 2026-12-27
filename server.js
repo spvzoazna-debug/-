@@ -41,7 +41,7 @@ function shopOffers(u) {
   return onSale().filter(m => !u.bought.includes(m.id)).map(m => {
     const d = h('shop' + m.id), cond = names[d[0] % names.length];
     const k = 0.82 + d[1] / 255 * 0.36; // продавцы просят по-разному: бывают выгодные
-    const defects = breakage(`${m.id}:${u.day}`, cond);
+    const defects = breakage(`${m.id}:${u.day}`, cond, m);
     const ref = worth({ model: m.id, cond, defects }, u.day), price = Math.round(ref * k / 100) * 100;
     return { model: m.id, cond, defects, price, ref, isNew: d[2] < 50 };
   });
@@ -58,17 +58,18 @@ const DEFECTS = {
 const worth = (item, day) => Math.round(market(model(item.model), item.cond, day) * (item.defects || []).reduce((s, k) => s * (1 - DEFECTS[k].drop), 1) / 100) * 100;
 const fixCost = (m, key) => Math.max(300, Math.round(m.price * DEFECTS[key].fix / 100) * 100);
 // Поломки б/у телефона: одинаковы в пределах игрового дня
-function breakage(seed, cond) {
+function breakage(seed, cond, m) {
   if (cond === 'Новый') return [];
   const d = crypto.createHash('md5').update('def:' + seed).digest(), keys = Object.keys(DEFECTS);
   if (d[0] > 115) return [];
+  if (m.category === 'gpu') return ['dead']; // у видеокарты нет экрана, динамиков и камеры
   const list = [keys[d[1] % keys.length]];
   if (d[2] < 50 && list[0] !== 'dead') { const k = keys[d[3] % 4]; if (k !== list[0]) list.push(k); }
   return list;
 }
 
-// В продаже только модели с фото. Остальные остаются в каталоге, чтобы не пропали уже купленные телефоны
-const onSale = () => catalog.filter(m => fs.existsSync(path.join(IMG, m.id + '.jpg')));
+// В продаже только телефоны с фото (видеокартам хватает значка). Остальные остаются в каталоге, чтобы не пропали уже купленные телефоны
+const onSale = () => catalog.filter(m => m.category === 'gpu' || fs.existsSync(path.join(IMG, m.id + '.jpg')));
 
 // Предложения скупки и аукциона обновляются по игровому дню
 function specialOffers(u, kind) {
@@ -79,7 +80,7 @@ function specialOffers(u, kind) {
     return ha-hb;
   }).slice(0,count).map((m,i) => {
     const cond = kind === 'buyback' ? ['Хорошее','Отличное','Как новый'][i%3] : ['Отличное','Как новый','Новый'][i%3];
-    const defects = kind === 'buyback' ? breakage(`${u.id}:${u.day}:${m.id}`, cond) : [];
+    const defects = kind === 'buyback' ? breakage(`${u.id}:${u.day}:${m.id}`, cond, m) : [];
     const ref = worth({ model: m.id, cond, defects }, u.day);
     const factor = kind === 'buyback' ? 0.62 + i*0.025 : 0.88 + i*0.035;
     return { id:`${kind}-${u.day}-${i}`, model:m.id, cond, defects, ref, price:Math.round(ref*factor/100)*100 };
@@ -88,7 +89,7 @@ function specialOffers(u, kind) {
 // Заполняет поля у старых и новых игроков
 const prepare = u => {
   u.parcels ??= []; u.biz ??= {}; u.slept ??= 0; u.day ??= 1; u.bought ??= []; u.ratings ??= {}; u.canRate ??= [];
-  u.chats ??= {}; u.staff ??= []; u.warehouseCap ??= 10; u.stores ??= [];
+  u.chats ??= {}; u.staff ??= []; u.warehouseCap ??= 10; u.stores ??= []; u.transfers ??= [];
   u.code ??= crypto.randomBytes(4).toString('hex');
   return u;
 };
@@ -139,7 +140,7 @@ function closeSale(lot, price) {
 const actions = {
   buyShop(u, { model: id }) {
     const o = shopOffers(u).find(x => x.model === id) || fail('Нет такого товара');
-    if (u.inv.length + u.parcels.length >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
+    if (u.inv.length + u.parcels.length + u.transfers.length >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
     if (u.balance < o.price) fail('Не хватает денег');
     u.balance -= o.price; u.bought.push(id); u.inv.push({ id: uid(), model: id, cond: o.cond, defects: [...o.defects], paid: o.price });
     xp(u, 10); log(u, `Купил ${model(id).name}`, -o.price);
@@ -170,7 +171,7 @@ const actions = {
     const l = db.lots.find(x => x.id === lot) || fail('Уже продано');
     if (l.seller === u.id) fail('Это твоё объявление');
     if (l.price !== Number(price)) fail('Цена изменилась');
-    if (u.inv.length + u.parcels.length >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
+    if (u.inv.length + u.parcels.length + u.transfers.length >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
     if (u.balance < l.price) fail('Не хватает денег');
     u.balance -= l.price; u.inv.push({ ...l.item, paid: l.price });
     log(u, `Купил у игрока ${model(l.item.model).name}`, -l.price);
@@ -183,7 +184,7 @@ const actions = {
     const real = wbPrice(m, u.day);
     if (real !== Number(price)) fail('Цена изменилась');
     if (u.balance < real) fail('Не хватает денег');
-    if (u.inv.length + u.parcels.length >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
+    if (u.inv.length + u.parcels.length + u.transfers.length >= u.warehouseCap) fail('Склад заполнен. Расширь его или освободи место.');
     u.balance -= real; u.parcels.push({ id: uid(), model: id, cond: 'Новый', paid: real });
     xp(u, 10); log(u, `Заказ на ВБ: ${m.name}`, -real);
     return 'Заказ оформлен. Придёт после сна.';
@@ -230,7 +231,7 @@ const actions = {
     const before = { price: c.price, tries: c.tries };
     const res = chat.answer(c, text, (c.defects || []).map(k => DEFECTS[k].name.toLowerCase()).join(', '));
     if (res.deal && offer) {
-      if (u.balance < res.deal || u.inv.length + u.parcels.length >= u.warehouseCap) { Object.assign(c, before); fail(u.balance < res.deal ? 'Не хватает денег' : 'Склад заполнен'); }
+      if (u.balance < res.deal || u.inv.length + u.parcels.length + u.transfers.length >= u.warehouseCap) { Object.assign(c, before); fail(u.balance < res.deal ? 'Не хватает денег' : 'Склад заполнен'); }
       u.balance -= res.deal; u.bought.push(c.model); u.inv.push({ id: uid(), model: c.model, cond: offer.cond, defects: [...offer.defects], paid: res.deal });
       xp(u, 12); log(u, `Сторговал ${model(c.model).name}`, -res.deal);
     }
@@ -260,7 +261,7 @@ const actions = {
     const buyer = prepare(player(l.bid.by)), sum = l.bid.price;
     l.bid = null;
     if (!accept) return;
-    if (buyer.balance < sum || buyer.inv.length + buyer.parcels.length >= buyer.warehouseCap) return 'У покупателя нет денег или места. Предложение снято';
+    if (buyer.balance < sum || buyer.inv.length + buyer.parcels.length + (buyer.transfers || []).length >= buyer.warehouseCap) return 'У покупателя нет денег или места. Предложение снято';
     buyer.balance -= sum; buyer.inv.push({ ...l.item, paid: sum }); log(buyer, `Сторговал у игрока ${model(l.item.model).name}`, -sum); xp(buyer, 12);
     if (!buyer.canRate.some(x => x.code === u.code)) buyer.canRate.push({ code: u.code, name: u.name });
     closeSale(l, sum);
@@ -287,7 +288,7 @@ const actions = {
   },
   buybackItem(u, { offer }) {
     const o = specialOffers(u,'buyback').find(x=>x.id===offer) || fail('Предложение уже закончилось');
-    if (u.inv.length + u.parcels.length >= u.warehouseCap) fail('Склад заполнен. Расширь его.');
+    if (u.inv.length + u.parcels.length + u.transfers.length >= u.warehouseCap) fail('Склад заполнен. Расширь его.');
     if (u.balance < o.price) fail('Не хватает денег');
     u.balance -= o.price; u.inv.push({ id:uid(), model:o.model, cond:o.cond, defects:[...o.defects], paid:o.price });
     log(u, `Скупка: ${model(o.model).name}`, -o.price); xp(u, 12);
@@ -304,6 +305,16 @@ const actions = {
     const i=u.staff.findIndex(x=>x.id===id); if(i<0) fail('Сотрудник не найден');
     const x=u.staff.splice(i,1)[0]; log(u, `Уволен ${x.role==='manager'?'менеджер':'продавец'}`, 0);
   },
+  transport(u, { item, city }) {
+    const cities = ['Москва', 'Санкт-Петербург', 'Екатеринбург', 'Казань', 'Новосибирск'];
+    if (!cities.includes(city)) fail('Выбери город назначения');
+    const i = u.inv.findIndex(x => x.id === item);
+    if (i < 0) fail('Товар не найден на складе');
+    const product = u.inv.splice(i, 1)[0];
+    u.transfers.push({ ...product, destination: city, days: 1, sentAt: u.day });
+    log(u, `Отправлен товар в ${city}: ${model(product.model).name}`, 0);
+    return `Товар отправлен в ${city}. Доставка займёт один игровой день.`;
+  },
   expandWarehouse(u) {
     const cost = 50000 + Math.floor((u.warehouseCap-10)/10)*35000;
     if(u.balance<cost) fail('Не хватает денег на расширение');
@@ -311,7 +322,7 @@ const actions = {
   },
   buyAuction(u, { id }) {
     const o=specialOffers(u,'auction').find(x=>x.id===id) || fail('Аукционный лот завершён');
-    if(u.inv.length+u.parcels.length>=u.warehouseCap) fail('Склад заполнен. Расширь его.');
+    if(u.inv.length+u.parcels.length+u.transfers.length>=u.warehouseCap) fail('Склад заполнен. Расширь его.');
     if(u.balance<o.price) fail('Не хватает денег');
     u.balance-=o.price; u.inv.push({id:uid(),model:o.model,cond:o.cond,paid:o.price});
     log(u,`Аукцион: ${model(o.model).name}`,-o.price); xp(u,18);
@@ -348,6 +359,9 @@ const actions = {
   },
   sleep(u) {
     const got = u.parcels.length; u.inv.push(...u.parcels.splice(0));
+    const delivered = u.transfers.filter(x => x.days <= 1);
+    u.transfers = u.transfers.filter(x => x.days > 1).map(x => ({ ...x, days: x.days - 1 }));
+    for (const x of delivered) { const { destination, days, sentAt, ...item } = x; item.city = destination; u.inv.push(item); log(u, `Доставка завершена: ${model(item.model).name} в ${destination}`, 0); }
     const food = Math.min(u.balance, 300);
     u.day++; u.bought = []; u.balance -= food; log(u, `День ${u.day}: еда и жильё`, -food);
     let came = 0;
@@ -364,7 +378,6 @@ const actions = {
   },
   transfer(u, { to, sum }) {
     sum = Number(sum);
-    if (u.deals < 3 && !roleOf(u)) fail('Переводы откроются после 3 продаж');
     if (!Number.isSafeInteger(sum) || sum < 1) fail('Неверная сумма');
     const r = Object.values(db.users).find(x => x.code === String(to).trim().toLowerCase()) || fail('Получатель не найден');
     if (r.id === u.id) fail('Это твой счёт');

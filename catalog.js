@@ -5,6 +5,8 @@ Apple|2021|iPhone 13:30000;iPhone 13 Pro Max:48000
 Apple|2022|iPhone 14:40000;iPhone 14 Pro:55000
 Apple|2023|iPhone 15:55000;iPhone 15 Pro Max:85000
 Apple|2024|iPhone 16:65000;iPhone 16 Pro:90000;iPhone 16 Pro Max:105000
+Apple|2025|iPhone 17:85000;iPhone 17 Pro:125000;iPhone 17 Pro Max:145000
+Apple|2026|iPhone 18 Pro:155000;iPhone 18 Pro Max:185000
 Samsung|2022|Galaxy S22:24000;Galaxy Z Flip4:28000
 Samsung|2023|Galaxy S23:35000;Galaxy S23 Ultra:55000;Galaxy A54:20000;Galaxy Z Fold5:70000
 Samsung|2024|Galaxy S24:50000;Galaxy S24 Ultra:80000;Galaxy A55:25000;Galaxy Z Flip6:60000;Galaxy Z Fold6:105000
@@ -78,12 +80,23 @@ Motorola|2024|Edge 50 Ultra:48000
 `;
 
 const catalog = [];
-for (const line of RAW.trim().split('\n')) {
+const GPU_LINES = `
+NVIDIA|2021|GeForce RTX 3050:18000
+NVIDIA|2021|GeForce RTX 3060:26000
+NVIDIA|2023|GeForce RTX 4060:32000
+NVIDIA|2023|GeForce RTX 4070:58000
+NVIDIA|2022|GeForce RTX 4080:105000
+NVIDIA|2025|GeForce RTX 5060:42000
+NVIDIA|2025|GeForce RTX 5070:78000
+NVIDIA|2025|GeForce RTX 5080:145000
+NVIDIA|2025|GeForce RTX 5090:260000
+`;
+for (const line of (RAW.trim() + '\n' + GPU_LINES.trim()).split('\n')) {
   const [brand, year, list] = line.split('|');
   for (const item of list.split(';')) {
     const [name, price] = item.split(':');
     const id = `${brand} ${name}`.toLowerCase().replace(/\+/g, ' plus').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    catalog.push({ id, brand, name, year: +year, price: +price });
+    catalog.push({ id, brand, name, year: +year, price: +price, category: brand === 'NVIDIA' ? 'gpu' : 'phone' });
   }
 }
 module.exports = catalog;
