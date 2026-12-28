@@ -67,7 +67,7 @@ const DEFECTS = {
   camera: { name: 'Не работает камера', drop: .18, fix: .09 },
   dead: { name: 'Не включается', drop: .55, fix: .3 },
 };
-const worth = (item, day) => Math.round(market(model(item.model), item.cond, day) * (item.defects || []).reduce((s, k) => s * (1 - DEFECTS[k].drop), 1) / 100) * 100;
+const worth = (item, day) => Math.round(market(model(item.model), item.cond, day) * (item.defects || []).reduce((s, k) => s * (1 - DEFECTS[k].drop), 1) * (1 + 0.04 * (item.acc || []).length) / 100) * 100;
 const fixCost = (m, key) => Math.max(300, Math.round(m.price * DEFECTS[key].fix / 100) * 100);
 // Поломки б/у телефона: одинаковы в пределах игрового дня
 function breakage(seed, cond) {
@@ -475,13 +475,30 @@ actions.fixAll = (u, { item }) => {
     if (item && i.id !== item) continue;
     for (const key of [...(i.defects || [])]) {
       const cost = fixCost(model(i.model), key);
-      if (u.balance < cost) { left++; continue; }
-      u.balance -= cost; i.defects = i.defects.filter(k => k !== key); fixed++; xp(u, 8);
-      log(u, `Ремонт ${model(i.model).name}: ${DEFECTS[key].name}`, -cost);
+      const fromParts = Math.min(u.parts || 0, cost); // сначала тратим запчасти
+      if (u.balance < cost - fromParts) { left++; continue; }
+      u.parts = (u.parts || 0) - fromParts; u.balance -= cost - fromParts; i.defects = i.defects.filter(k => k !== key); fixed++; xp(u, 8);
+      log(u, `Ремонт ${model(i.model).name}: ${DEFECTS[key].name}`, fromParts - cost);
     }
   }
   if (!fixed) fail(left ? 'Не хватает денег на ремонт' : 'Чинить нечего');
   if (left) return `На часть поломок не хватило денег: ${left}`;
+};
+// разбор на запчасти: телефон пропадает, 30% его цены идёт в оплату ремонта
+actions.scrap = (u, { item }) => {
+  const n = u.inv.findIndex(x => x.id === item); if (n < 0) fail('Телефон не найден');
+  const [i] = u.inv.splice(n, 1), gain = Math.round(worth(i, u.day) * 0.3 / 100) * 100;
+  u.parts = (u.parts || 0) + gain; log(u, `Разобрал ${model(i.model).name}: запчасти на ${gain} ₽`, 0);
+};
+// аксессуары: стоят 2,5% цены модели, поднимают цену телефона на 4%
+actions.accessory = (u, { item, kind }) => {
+  const i = u.inv.find(x => x.id === item) || fail('Телефон не найден');
+  const names = { case: 'Чехол', glass: 'Стекло', box: 'Коробка' };
+  if (!Object.hasOwn(names, kind)) fail('Нет такого аксессуара');
+  if (i.acc?.includes(kind)) fail('Уже есть');
+  const cost = Math.max(100, Math.round(model(i.model).price * 0.025 / 100) * 100);
+  if (u.balance < cost) fail('Не хватает денег');
+  u.balance -= cost; (i.acc ||= []).push(kind); log(u, `${names[kind]} для ${model(i.model).name}`, -cost);
 };
 actions.repay = u => {
   const sum = Math.min(u.balance, u.debt || 0); if (!sum) fail('Нечем гасить');

@@ -386,6 +386,8 @@ const pic = (m, source = 'wb') => { const src = source === 'avito' || !m.photo ?
 const flaws = x => x.defects?.length ? `<br><small class="bad">⚠️ ${x.defects.map(k => S.defectNames[k]).join(', ')}</small>` : '';
 const fixSum = list => list.reduce((s, i) => s + (i.fixes || []).reduce((a, f) => a + f.cost, 0), 0);
 const fixes = i => fixSum([i]) ? btn(`🔧 Починить всё: ${rub(fixSum([i]))}`, 'fixAll', { item: i.id }, 'alt') : '';
+const ACC = { case: 'Чехол', glass: 'Стекло', box: 'Коробка' };
+const extras = i => '<br>' + Object.entries(ACC).map(([k, n]) => i.acc?.includes(k) ? `<small>✓ ${n} </small>` : btn(`+ ${n} ${rub(Math.max(100, Math.round(M(i.model).price * 0.025 / 100) * 100))}`, 'accessory', { item: i.id, kind: k }, 'alt')).join('') + btn('Разобрать', 'scrap', { item: i.id }, 'alt');
 const fixEvery = () => fixSum(S.me.inv) ? box(btn(`🔧 Починить все телефоны: ${rub(fixSum(S.me.inv))}`, 'fixAll')) : '';
 const card = (m, info, btns, source = 'wb') => `<div class="card">${pic(m, source)}<div class="grow"><b>${m.name}</b><br><small>${m.brand} · ${m.year}</small><br>${info}<div>${btns}</div></div></div>`;
 const box = html => `<div class="card"><div class="grow">${html}</div></div>`;
@@ -492,7 +494,7 @@ const screens = {
   },
   market: () => `<div class="seg"><button class="on">Покупка</button><button data-open="mine">Продажа</button></div><input id="q" placeholder="Поиск: iPhone, Samsung…" value="${esc(query)}"><div class="chips">${Object.entries(SORTS).map(([k, n]) => `<button class="${k === sort ? 'on' : ''}" data-sort="${k}">${n}</button>`).join('')}</div>` +
     S.me.canRate.map(r => box(`Оцени продавца <b>${esc(r.name)}</b><br>${[1, 2, 3, 4, 5].map(n => btn(n + '★', 'rate', { code: r.code, stars: n }, 'alt')).join('')}`)).join('') + `<div id="list" class="grid">${marketList()}</div>`,
-  mine: () => fixEvery() + (S.me.inv.map(i => card(M(i.model), `${i.cond}${flaws(i)}<br><small>Купил за ${rub(i.paid)} · рынок ${rub(i.value)}</small>`, btn('Продать', 'sell', { item: i.id, value: i.value }) + fixes(i))).join('') || box('Пусто. Загляни в Авито.')),
+  mine: () => box(`🔩 Запчасти для ремонта: <b>${rub(S.me.parts || 0)}</b>`) + fixEvery() + (S.me.inv.map(i => card(M(i.model), `${i.cond}${flaws(i)}<br><small>Купил за ${rub(i.paid)} · рынок ${rub(i.value)}</small>`, btn('Продать', 'sell', { item: i.id, value: i.value }) + fixes(i) + extras(i))).join('') || box('Пусто. Загляни в Авито.')),
   ads: () => S.lots.filter(l => l.mine).map(l => card(M(l.model),
     `${l.cond} · <b>${rub(l.price)}</b>${flaws(l)}<br>${diff(l.price, l.ref)}` + (l.offer ? `<br>💬 ${l.offer.type} покупатель: <b>${rub(l.offer.price)}</b>` : '<br><small>Ждём покупателя</small>') + (l.bid ? `<br>🤝 ${esc(l.bid.name)} предлагает <b>${rub(l.bid.price)}</b><br>${btn('Согласен', 'answerBid', { lot: l.id, accept: true, price: l.bid.price })}${btn('Нет', 'answerBid', { lot: l.id, accept: false, price: l.bid.price }, 'alt')}` : ''),
     (l.offer ? btn('Принять', 'answer', { lot: l.id, choice: 'accept' }) + btn('Написать', 'chatOpen', { lot: l.id }, 'alt') + btn('Отказать', 'answer', { lot: l.id, choice: 'no' }, 'alt') : btn('Обновить', 'state', {}, 'alt')) + btn('Снять', 'cancel', { lot: l.id }, 'alt'))).join('') || box('Объявлений нет. Выставь телефон из «Мои тел.».'),
@@ -582,6 +584,7 @@ document.addEventListener('click', async e => {
   else if (a === 'transfer') api('transfer', { to: $('tto').value, sum: $('tsum').value });
   else if (a === 'money') { const sum = await dialog('Сколько добавить? С минусом, чтобы забрать', ''); if (sum) api('money', { id: d.id, sum }); }
   else if (a === 'loan') { const sum = await dialog('Сумма кредита, ₽', ''); if (sum) api('loan', { sum: String(sum).replace(/\s/g, '') }); }
+  else if (a === 'scrap') { const ask = dialog('Разобрать телефон на запчасти? Вернуть его будет нельзя.'); $('mno').style.display = ''; if (await ask) api('scrap', d); }
   else if (a === 'sleep') nap();
   else api(a, d);
 });
