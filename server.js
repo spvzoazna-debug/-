@@ -522,6 +522,18 @@ actions.accessory = (u, { item, kind }) => {
   if (u.balance < cost) fail('Не хватает денег');
   u.balance -= cost; (i.acc ||= []).push(kind); log(u, `${names[kind]} для ${model(i.model).name}`, -cost);
 };
+// сброс аккаунта: всё с нуля, не чаще раза в сутки
+actions.resetMe = u => {
+  if (u.resetDay === today()) fail('Сбросить аккаунт можно раз в сутки');
+  db.lots = db.lots.filter(l => l.seller !== u.id);
+  for (const l of db.lots) if (l.bid?.by === u.id) delete l.bid;
+  // роль, премиум, оценки и ежедневный подарок остаются, чтобы сброс нельзя было использовать для накрутки
+  const keep = ['id', 'name', 'code', 'role', 'premium', 'ratings', 'bonusDay', 'streak'];
+  for (const k of Object.keys(u)) if (!keep.includes(k)) delete u[k];
+  Object.assign(u, { balance: 50000, xp: 0, level: 1, deals: 0, profit: 0, inv: [], history: [], resetDay: today() });
+  prepare(u);
+  return 'Аккаунт сброшен';
+};
 actions.repay = u => {
   const sum = Math.min(u.balance, u.debt || 0); if (!sum) fail('Нечем гасить');
   u.balance -= sum; u.debt -= sum; if (!u.debt) u.debtDays = 0; log(u, 'Погашение кредита', -sum);

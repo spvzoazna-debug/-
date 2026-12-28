@@ -585,6 +585,7 @@ document.addEventListener('click', async e => {
   else if (a === 'money') { const sum = await dialog('Сколько добавить? С минусом, чтобы забрать', ''); if (sum) api('money', { id: d.id, sum }); }
   else if (a === 'loan') { const sum = await dialog('Сумма кредита, ₽', ''); if (sum) api('loan', { sum: String(sum).replace(/\s/g, '') }); }
   else if (a === 'scrap') { const ask = dialog('Разобрать телефон на запчасти? Вернуть его будет нельзя.'); $('mno').style.display = ''; if (await ask) api('scrap', d); }
+  else if (a === 'resetMe') { const ask = dialog('Сбросить аккаунт? Телефоны, деньги, бизнесы и долги пропадут навсегда.'); $('mno').style.display = ''; if (await ask) api('resetMe', {}); }
   else if (a === 'sleep') nap();
   else api(a, d);
 });
@@ -780,4 +781,5 @@ svg.ic{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:1.7;stroke-line
 #tabs button.on{background:#ffffff38!important;box-shadow:none!important}
 </style>
 <script>const IC={"Wildberries": "M5 8h14l-1 12H6zM9 8V6a3 3 0 016 0v2M9 13h6", "Авито": "M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5", "Магазины": "M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-5h4v5", "Бизнес": "M4 8h16v12H4zM9 8V5h6v3M4 13h16", "Настройки": "M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4", "Карта": "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14", "Достижения": "M12 3l3 6 6 1-4.5 4 1 6-5.500-3-5.500 3 1-6L3 10l6-1z", "Обои": "M4 4h16v16H4zM4 17l5-5 4 4 3-3 4 4M15 8h.01", "Задания": "M5 4h14v16H5zM8 9l2 2 4-4M8 16h8", "Чат": "M12 4c5 0 9 3 9 7s-4 7-9 7l-6 3 1-5c-2-1-4-3-4-5 0-4 4-7 9-7zM8 11h.01M12 11h.01M16 11h.01", "Кошелёк": "M4 7h15v13H4zM4 7l11-3v3M15 12h5v4h-5z", "Сообщество": "M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-8 12-8 12 0M16 5a3 3 0 010 6M18 14c2 1 3 3 3 6", "Мои тел.": "M7 3h10v18H7zM11 18h2", "Объявления": "M4 10v4h3l10 5V5L7 10zM8 14l1 6h3l-1-5M20 10v4", "Скупка": "M4 8h13l-3-3M20 16H7l3 3", "Аукцион": "M8 9l6-5 4 5-6 5zM11 12l-7 7M13 20h8", "Ремонт": "M14 7a4 4 0 015-4l-3 3 2 3 3-1a4 4 0 01-6 3l-8 9-3-3 9-8z", "Склад": "M3 8l9-5 9 5v12H3zM7 20v-8h10v8M7 16h10", "Команда": "M12 11a4 4 0 100-8 4 4 0 000 8zM4 21c0-9 16-9 16 0M12 15l-1 3 1 3 1-3z", "Сон": "M19 15A8 8 0 019 5a8 8 0 1010 10z", "Рейтинг": "M4 20v-7h5v7M9 20V6h6v14M15 20v-9h5v9M3 20h18", "Профиль": "M12 12a4 4 0 100-8 4 4 0 000 8zM5 21c0-8 14-8 14 0", "Избранное": "M12 20C3 14 2 9 5 6c3-2 6 0 7 2 1-2 4-4 7-2 3 3 2 8-7 14z", "Корзина": "M3 4h3l3 11h9l3-8H7M10 20h.01M17 20h.01", "Админка": "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4"};if(S){$('screen').shownHtml='';render()}</script>
+<script>{ const set0 = screens.settings; screens.settings = () => set0() + box(btn('🗑 Сбросить аккаунт', 'resetMe', {}, 'alt')); if (S) render(); }</script>
 </body></html>
