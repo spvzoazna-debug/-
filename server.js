@@ -52,7 +52,7 @@ function shopOffers(u) {
   const names = Object.keys(CONDITIONS), h = x => crypto.createHash('md5').update(x + ':' + u.day).digest();
   return avitoOnSale().filter(m => !u.bought.includes(m.id)).map(m => {
     const d = h('shop' + m.id), cond = names[d[0] % names.length];
-    const k = 0.82 + d[1] / 255 * 0.36; // продавцы просят по-разному: бывают выгодные
+    const k = 0.72 + d[1] / 255 * 0.36; // продавцы просят по-разному: бывают выгодные
     const defects = breakage(`${m.id}:${u.day}`, cond);
     const ref = worth({ model: m.id, cond, defects }, u.day), price = Math.round(ref * k / 100) * 100;
     return { model: m.id, cond, defects, price, ref, isNew: d[2] < 50 };
@@ -143,9 +143,9 @@ function visit(lot, boost = 1) {
   if (lot.offer) return;
   const seller = prepare(db.users[lot.seller]);
   const ref = worth(lot.item, seller.day), ratio = lot.price / ref;
-  const chance = ratio < .85 ? .7 : ratio <= 1.05 ? .3 : ratio <= 1.25 ? .08 : .01;
+  const chance = ratio < .85 ? .85 : ratio <= 1.05 ? .6 : ratio <= 1.25 ? .3 : .02;
   if (Math.random() > 1 - (1 - chance) ** boost) return;
-  const [type, lo, hi] = [['Торопливый', .93, 1.02], ['Экономный', .75, .9], ['Богатый', 1, 1.15], ['Коллекционер', .95, 1.2], ['Обычный', .85, 1.03]][Math.floor(Math.random() * 5)];
+  const [type, lo, hi] = [['Торопливый', 1, 1.1], ['Экономный', .92, 1.02], ['Богатый', 1.12, 1.28], ['Коллекционер', 1.08, 1.32], ['Обычный', 1, 1.15]][Math.floor(Math.random() * 5)];
   lot.offer = { id: uid(), type, price: Math.round(Math.min(lot.price, ref * rnd(lo, hi)) / 100) * 100, max: ref * hi };
   if (TOKEN && APP_URL.startsWith('https://') && Date.now() - (seller.seen || 0) > 3e5 && Date.now() - (seller.pinged || 0) > 36e5) {
     seller.pinged = Date.now();
