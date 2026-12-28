@@ -126,7 +126,15 @@ function auth(initData) {
   return JSON.parse(p.get('user'));
 }
 
-const log = (u, text, sum) => { u.history.unshift({ t: Date.now(), text, sum }); u.history.length = Math.min(u.history.length, 100); };
+const log = (u, text, sum) => {
+  u.history.unshift({ t: Date.now(), text, sum });
+  // должники: 30% с продаж и дохода бизнеса сразу уходит в долг
+  const take = sum > 0 && u.debt && /^(Продал|Доход с бизнесов|Заказ клиента)/.test(text) ? Math.min(u.debt, u.balance, Math.floor(sum * 0.3)) : 0;
+  if (take) { u.balance -= take; u.debt -= take; if (!u.debt) u.debtDays = 0; u.history.unshift({ t: Date.now(), text: 'Автосписание по кредиту', sum: -take }); }
+  u.history.length = Math.min(u.history.length, 100);
+};
+const OVERDUE = 10; // через столько снов долг становится просроченным
+const checkOverdue = u => { if (u.debt && (u.debtDays || 0) >= OVERDUE) fail('Кредит просрочен. Сначала погаси долг в банке'); };
 const fail = msg => { throw Object.assign(new Error(msg), { user: true }); };
 const xp = (u, n) => { u.xp += n; u.level = 1 + Math.floor(Math.sqrt(u.xp / 100)); };
 
@@ -212,6 +220,7 @@ const actions = {
     return 'Заказ оформлен. Придёт после сна.';
   },
   buyBiz(u, { key, count }) {
+    checkOverdue(u);
     const b = Object.hasOwn(BUSINESS, key) ? BUSINESS[key] : fail('Нет такого бизнеса');
     const start = u.biz[key] || 0; let lvl = start, spent = 0;
     if (lvl >= 100) fail('Уже максимальный уровень');
@@ -345,6 +354,7 @@ const actions = {
     return 'Лот выигран и добавлен на склад';
   },
   buyStore(u) {
+    checkOverdue(u);
     const cost=250000 + u.stores.length*175000;
     if(u.balance<cost) fail('Не хватает денег на открытие филиала');
     if(u.stores.length>=20) fail('Максимум 20 филиалов');
@@ -396,11 +406,19 @@ const actions = {
     const baseIncome = Object.entries(u.biz).reduce((s, [k, l]) => s + BUSINESS[k].income * l, 0);
     const income = Math.round(baseIncome * (1 + staffBonus(u))) + u.stores.length*18000;
     if (income) { u.balance += income; u.profit += income; log(u, 'Доход с бизнесов', income); }
+    u.debtDays = u.debt ? (u.debtDays || 0) + 1 : 0;
+    let seized = 0; // коллекторы: забирают телефоны за 70% цены, пока не закроют долг
+    if (u.debtDays >= OVERDUE) {
+      const seize = item => { const v = Math.round(worth(item, u.day) * 0.7); u.balance += Math.max(0, v - u.debt); u.debt = Math.max(0, u.debt - v); seized++; log(u, `Коллекторы забрали ${model(item.model).name} в счёт долга`, 0); };
+      while (u.debt && u.inv.length) seize(u.inv.shift());
+      for (let n = db.lots.length - 1; n >= 0 && u.debt; n--) if (db.lots[n].seller === u.id) seize(db.lots.splice(n, 1)[0].item);
+      if (!u.debt) u.debtDays = 0;
+    }
     for (const lot of db.lots.filter(l => l.seller === u.id)) {
       const had = lot.offer; lot.offer = null; visit(lot, 3); lot.checked = Date.now();
       if (lot.offer) came++; else lot.offer = had;
     }
-    return `Наступил день ${u.day}. Новых предложений: ${came}` + (got ? `. Посылок получено: ${got}` : '') + (income ? `. Бизнес принёс ${income} ₽` : '');
+    return `Наступил день ${u.day}. Новых предложений: ${came}` + (got ? `. Посылок получено: ${got}` : '') + (income ? `. Бизнес принёс ${income} ₽` : '') + (seized ? `. Коллекторы забрали телефонов: ${seized}` : '');
   },
   transfer(u, { to, sum }) {
     sum = Number(sum);
@@ -467,7 +485,9 @@ actions.fill = (u, { order, item }) => {
 actions.loan = (u, { sum }) => {
   sum = Number(sum);
   if (!Number.isSafeInteger(sum) || sum < 100 || sum > 1e9) fail('Сумма от 100 до 1 000 000 000');
-  if ((u.debt || 0) + sum > 1e12) fail('Долг уже слишком большой');
+  checkOverdue(u);
+  const free = 50000 * u.level - (u.debt || 0);
+  if (sum > free) fail(free >= 100 ? `Лимит по уровню: можно взять ещё ${free} ₽` : 'Кредитный лимит исчерпан');
   u.debt = (u.debt || 0) + sum; u.balance += sum; log(u, 'Кредит', sum);
 };
 // чинит все поломки разом (одного телефона или всех), на что хватает денег
@@ -504,7 +524,7 @@ actions.accessory = (u, { item, kind }) => {
 };
 actions.repay = u => {
   const sum = Math.min(u.balance, u.debt || 0); if (!sum) fail('Нечем гасить');
-  u.balance -= sum; u.debt -= sum; log(u, 'Погашение кредита', -sum);
+  u.balance -= sum; u.debt -= sum; if (!u.debt) u.debtDays = 0; log(u, 'Погашение кредита', -sum);
 };
 // коллекция: награда за 5 разных моделей одного бренда
 function album(u) {

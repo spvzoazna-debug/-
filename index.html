@@ -758,8 +758,8 @@ const icon=t=>/Перевод/.test(t)?'➤':/ВБ/.test(t)?'🛍️':/Купи�
 const op=h=>`<div class="op"><i>${icon(h.text)}</i><span>${esc(h.text)}<small>${new Date(h.t).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small></span><b class="${h.sum>0?'good':''}">${h.sum>0?'+':''}${rub(h.sum)}</b></div>`;
 screens.bank=()=>{const m=S.me,H=m.history,day=new Date().toDateString(),d=H.filter(h=>new Date(h.t).toDateString()===day).reduce((s,h)=>s+h.sum,0);
   return `${nh('P-Bank')}<div class="gl">Общий баланс<b class="sum">${rub(m.balance)}</b><span class="${d<0?'bad':'good'}">${d>0?'+':''}${rub(d)} сегодня</span></div>
-  <div class="q4"><button class="gl" onclick="$('tto').focus()"><i>➤</i>Перевод</button><button class="gl" data-a="loan" data-d="{}"><i>💳</i>Кредит</button><button class="gl" data-open="biz"><i>🏪</i>Бизнес</button><button class="gl" data-open="quests"><i>🎁</i>Бонусы</button></div>
-  ${m.debt?`<div class="gl">Долг по кредиту: <b>${rub(m.debt)}</b><br>${btn('Погасить','repay')}</div>`:''}
+  <div class="q4"><button class="gl" onclick="$('tto').focus()"><i>➤</i>Перевод</button><button class="gl" data-a="loan" data-d="{}"><i>💳</i>Кредит</button><button class="gl" data-open="biz"><i>🏪</i>Бизнес</button><button class="gl" data-open="quests"><i>🎁</i>Бонусы</button></div><small>Кредитный лимит: ${rub(50000*m.level)}</small>
+  ${m.debt?`<div class="gl">Долг по кредиту: <b>${rub(m.debt)}</b><br><small>${(m.debtDays||0)>=10?'⚠️ Просрочен: бизнес и кредит закрыты':'До просрочки снов: '+(10-(m.debtDays||0))}. 30% с продаж и бизнеса идёт в долг.</small><br>${btn('Погасить','repay')}</div>`:''}
   <div class="gl"><b>Последние операции</b>${H.slice(0,4).map(op).join('')||'<br><small>Пока пусто</small>'}${H.length>4?`<details><summary>Все операции</summary>${H.slice(4).map(op).join('')}</details>`:''}</div>
   <div class="gl"><b>Перевод по коду</b><br>Мой код: <b>${m.code}</b><input id="tto" placeholder="Код получателя"><input id="tsum" inputmode="numeric" placeholder="Сумма, ₽">${btn('Перевести','transfer')}${m.deals<3&&!S.role?'<br><small>Откроется после 3 продаж</small>':''}</div>`};
 if(S)render();
