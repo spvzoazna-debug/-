@@ -211,12 +211,16 @@ const actions = {
     xp(u, 10); log(u, `Заказ на ВБ: ${m.name}`, -real);
     return 'Заказ оформлен. Придёт после сна.';
   },
-  buyBiz(u, { key }) {
+  buyBiz(u, { key, count }) {
     const b = Object.hasOwn(BUSINESS, key) ? BUSINESS[key] : fail('Нет такого бизнеса');
-    const lvl = u.biz[key] || 0, cost = b.price * (lvl + 1);
-    if (lvl >= 5) fail('Уже максимальный уровень');
-    if (u.balance < cost) fail('Не хватает денег');
-    u.balance -= cost; u.biz[key] = lvl + 1; xp(u, 50); log(u, `${lvl ? 'Улучшил' : 'Купил'}: ${b.name}`, -cost);
+    const start = u.biz[key] || 0; let lvl = start, spent = 0;
+    if (lvl >= 100) fail('Уже максимальный уровень');
+    // сразу несколько уровней: сколько просили и на сколько хватает денег
+    for (let n = count === 10 ? 10 : 1; n > 0 && lvl < 100 && u.balance >= b.price * (lvl + 1); n--) {
+      const cost = b.price * ++lvl; u.balance -= cost; spent += cost; xp(u, 50);
+    }
+    if (lvl === start) fail('Не хватает денег');
+    u.biz[key] = lvl; log(u, `${start ? 'Улучшил' : 'Купил'}: ${b.name} (ур. ${lvl})`, -spent);
   },
   chatOpen(u, { model: id, lot }) {
     const key = lot ? 's:' + lot : `b:${id}:${u.day}`;
@@ -387,12 +391,10 @@ const actions = {
     if (u.debt) u.debt = Math.ceil(u.debt * 1.03);
     u.day++; u.bought = []; u.taken = []; u.balance -= food; log(u, `День ${u.day}: еда и жильё`, -food);
     let came = 0;
-    if (u.paidDay !== today()) { u.paidDay = today(); u.paidNaps = 0; }
-    const paid = u.paidNaps++ < 3;
-    const wages = paid ? u.staff.reduce((s,x)=>s+x.wage,0) : 0;
+    const wages = u.staff.reduce((s,x)=>s+x.wage,0);
     const payroll = Math.min(u.balance,wages); if(payroll){u.balance-=payroll;log(u,'Зарплата сотрудникам',-payroll);}
     const baseIncome = Object.entries(u.biz).reduce((s, [k, l]) => s + BUSINESS[k].income * l, 0);
-    const income = paid ? Math.round(baseIncome * (1 + staffBonus(u))) + u.stores.length*18000 : 0;
+    const income = Math.round(baseIncome * (1 + staffBonus(u))) + u.stores.length*18000;
     if (income) { u.balance += income; u.profit += income; log(u, 'Доход с бизнесов', income); }
     for (const lot of db.lots.filter(l => l.seller === u.id)) {
       const had = lot.offer; lot.offer = null; visit(lot, 3); lot.checked = Date.now();
